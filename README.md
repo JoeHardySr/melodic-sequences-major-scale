@@ -1,0 +1,1 @@
+# melodic-sequences-major-scale
