@@ -4665,9 +4665,11 @@
         bar.appendChild(tempoLabel);
         bar.appendChild(anchorLink);
 
-        const listParent = ascLi.parentElement;
-        if (listParent) {
-            listParent.parentNode.insertBefore(bar, listParent);
+                const descPara = exEl.querySelector(".exercise-desc");
+        if (descPara) {
+            descPara.insertAdjacentElement("afterend", bar);
+        } else {
+            exEl.insertBefore(bar, exEl.firstChild);
         }
     });
 
