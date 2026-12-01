@@ -4535,7 +4535,8 @@
         }
     }
 
-    document.querySelectorAll(".exercise").forEach((exEl) => {
+     document.querySelectorAll(".exercise").forEach((exEl) => {
+     if (!exEl.querySelector(".notation-img")) return;
         const exId = exEl.id;
         const listItems = Array.from(exEl.querySelectorAll("li"));
 
