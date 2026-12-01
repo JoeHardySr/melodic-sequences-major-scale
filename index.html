@@ -4635,7 +4635,7 @@
         anchorLink.className = "web-anchor-link";
         anchorLink.href = `#${exId}`;
         anchorLink.title = "Direct link to this exercise";
-        anchorLink.textContent = `#${exId}`;
+             anchorLink.textContent = "Exercise " + exId.replace("ex-", "");
 
         playAscBtn.addEventListener("click", () => {
             if (activeBtn === playAscBtn) {
