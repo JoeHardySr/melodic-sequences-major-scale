@@ -4622,8 +4622,6 @@
         anchorLink.href = `#${exId}`;
         anchorLink.title = "Direct link to this exercise";
              anchorLink.textContent = "Exercise " + exId.replace("ex-", "");
-        const ascMidis = JSON.parse(exEl.dataset.ascMidi || "[]");
-        const descMidis = JSON.parse(exEl.dataset.descMidi || "[]");
 
         playAscBtn.addEventListener("click", () => {
             if (activeBtn === playAscBtn) {
