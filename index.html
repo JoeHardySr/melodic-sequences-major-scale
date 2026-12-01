@@ -4622,12 +4622,14 @@
         anchorLink.href = `#${exId}`;
         anchorLink.title = "Direct link to this exercise";
              anchorLink.textContent = "Exercise " + exId.replace("ex-", "");
+        const ascMidis = JSON.parse(exEl.dataset.ascMidi || "[]");
+        const descMidis = JSON.parse(exEl.dataset.descMidi || "[]");
 
         playAscBtn.addEventListener("click", () => {
             if (activeBtn === playAscBtn) {
                 stopPlayback();
             } else {
-                playSequence(ascOriginal, "asc", currentKey.semitones, Number(tempoInput.value), playAscBtn);
+                playSequence(ascMidis, "asc", currentKey.semitones, Number(tempoInput.value), playAscBtn);
             }
         });
 
@@ -4635,7 +4637,7 @@
             if (activeBtn === playDescBtn) {
                 stopPlayback();
             } else {
-                playSequence(descOriginal || ascOriginal, "desc", currentKey.semitones, Number(tempoInput.value), playDescBtn);
+                playSequence(descMidis.length ? descMidis : ascMidis, "desc", currentKey.semitones, Number(tempoInput.value), playDescBtn);
             }
         });
 
