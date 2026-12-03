@@ -102,6 +102,21 @@
             margin-bottom: 48px;
             line-height: 1.75;
         }
+        .front-matter .cover-showcase {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 24px;
+            margin: 24px auto 32px auto;
+        }
+        .front-matter .cover-img {
+            max-width: 260px;
+            width: 100%;
+            height: auto;
+            border-radius: 4px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+        }
+
         h2 {
             text-align: center;
             font-size: clamp(18pt, 2.3vw, 30pt);
@@ -280,12 +295,21 @@
 </head>
 <body>
 
-    <section class="front-matter">
-        <div class="book-title">
+        <section class="front-matter">
+        <div class="cover-showcase">
+            <a href="https://amazon.com" target="_blank" rel="noopener">
+                <img class="cover-img" src="images/ms1frontcover.jpg" alt="Melodic Sequences (Volume 1): The Major Scale Front Cover">
+            </a>
+            <a href="https://amazon.com" target="_blank" rel="noopener">
+                <img class="cover-img" src="images/ms1backcover.jpg" alt="Melodic Sequences (Volume 1): The Major Scale Back Cover">
+            </a>
+        </div>
+
+        <h1 class="book-title" style="font-weight:normal;">
             Melodic Sequences<br>
             (Volume 1)<br>
             The Major Scale
-        </div>
+        </h1>
 
         <div class="book-author">JOSEPH HARDY</div>
 
@@ -298,7 +322,8 @@
 
         <div class="edition-links">
             <strong>Complete Sheet Music Edition (Treble &amp; Bass Clefs):</strong><br>
-            <a href="https://amazon.com" target="_blank" rel="noopener">Paperback Edition (ISBN 9781790579990)</a> |
+            <a href="https://amazon.com" target="_blank" rel="noopener">Hardcover Edition (ISBN 979-8148263028)</a> |
+            <a href="https://amazon.com" target="_blank" rel="noopener">Paperback Edition (ISBN 978-1790579990)</a> |
             <a href="https://amazon.com" target="_blank" rel="noopener">Kindle eBook Edition (ASIN B07PX1L86S)</a>
         </div>
     </section>
