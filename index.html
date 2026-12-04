@@ -4391,19 +4391,21 @@
     "use strict";
 
     const KEYS = [
-        { label: "C Major (Original)", param: "C", semitones: 0, useFlats: false },
-        { label: "Db Major", param: "Db", semitones: 1, useFlats: true },
-        { label: "D Major", param: "D", semitones: 2, useFlats: false },
-        { label: "Eb Major", param: "Eb", semitones: 3, useFlats: true },
-        { label: "E Major", param: "E", semitones: 4, useFlats: false },
-        { label: "F Major", param: "F", semitones: 5, useFlats: true },
-        { label: "F# Major", param: "Fs", semitones: 6, useFlats: false },
-        { label: "Gb Major", param: "Gb", semitones: 6, useFlats: true },
-        { label: "G Major", param: "G", semitones: 7, useFlats: false },
-        { label: "Ab Major", param: "Ab", semitones: 8, useFlats: true },
-        { label: "A Major", param: "A", semitones: 9, useFlats: false },
-        { label: "Bb Major", param: "Bb", semitones: 10, useFlats: true },
-        { label: "B Major", param: "B", semitones: 11, useFlats: false }
+        { label: "C Major (Original)", param: "C", tonicMidi: 60, useFlats: false },
+        { label: "G Major", param: "G", tonicMidi: 55, useFlats: false },
+        { label: "Ab Major", param: "Ab", tonicMidi: 56, useFlats: true },
+        { label: "A Major", param: "A", tonicMidi: 57, useFlats: false },
+        { label: "Bb Major", param: "Bb", tonicMidi: 58, useFlats: true },
+        { label: "B Major", param: "B", tonicMidi: 59, useFlats: false },
+        { label: "Cb Major", param: "Cb", tonicMidi: 59, useFlats: true },
+        { label: "C# Major", param: "Cs", tonicMidi: 61, useFlats: false },
+        { label: "Db Major", param: "Db", tonicMidi: 61, useFlats: true },
+        { label: "D Major", param: "D", tonicMidi: 62, useFlats: false },
+        { label: "Eb Major", param: "Eb", tonicMidi: 63, useFlats: true },
+        { label: "E Major", param: "E", tonicMidi: 64, useFlats: false },
+        { label: "F Major", param: "F", tonicMidi: 65, useFlats: true },
+        { label: "F# Major", param: "Fs", tonicMidi: 66, useFlats: false },
+        { label: "Gb Major", param: "Gb", tonicMidi: 66, useFlats: true }
     ];
 
     const NOTE_TO_PC = {
