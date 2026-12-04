@@ -1117,7 +1117,7 @@
             </div>
         </div>
 
-        <div class="exercise" id="ex-34" data-asc-midi="[60, 57, 55, 52, 62, 59, 57, 53, 64, 60, 59, 55, 65, 62, 60, 57, 67, 64, 62, 59, 69, 65, 64, 60, 71, 67, 65, 62, 72]" data-desc-midi="[72, 76, 77, 81, 71, 74, 76, 79, 69, 72, 74, 77, 67, 71, 72, 76, 65, 69, 71, 74, 64, 67, 69, 72, 62, 65, 67, 71, 60]">
+        <div class="exercise" id="ex-34" data-asc-midi="[60, 57, 55, 52, 62, 59, 57, 65, 64, 60, 59, 67, 65, 62, 60, 57, 67, 64, 62, 59, 69, 65, 64, 72, 71, 67, 65, 74, 72]" data-desc-midi="[72, 76, 77, 81, 71, 74, 76, 79, 69, 72, 74, 77, 67, 71, 72, 76, 65, 69, 71, 74, 64, 67, 69, 72, 62, 65, 67, 71, 60]">
             <p class="exercise-desc">34) This sequence is comprised of intervals of descending seconds and thirds that are diatonic to the C Major (or Ionian) scale.</p>
             <div class="web-audio-bar" role="region" aria-label="Interactive audio preview and key transposition"></div>
             <img width="2400" height="1150" loading="lazy" decoding="async" src="images/Ionian (1653MS1).png" alt="Exercise 34: 1-6-5-3 [3D-2D-3D] Melodic Sequence in C Major" class="notation-img">
@@ -1590,7 +1590,7 @@
             </div>
         </div>
 
-        <div class="exercise" id="ex-56" data-asc-midi="[60, 55, 57, 52, 62, 57, 59, 53, 64, 59, 60, 55, 65, 60, 62, 57, 67, 62, 64, 59, 69, 64, 65, 60, 71, 65, 67, 62, 72]" data-desc-midi="[72, 77, 76, 81, 71, 76, 74, 79, 69, 74, 72, 77, 67, 72, 71, 76, 65, 71, 69, 74, 64, 69, 67, 72, 62, 67, 65, 71, 60]">
+        <div class="exercise" id="ex-56" data-asc-midi="[60, 55, 57, 52, 62, 57, 59, 65, 64, 59, 60, 67, 65, 60, 62, 57, 67, 62, 64, 59, 69, 64, 65, 72, 71, 65, 67, 74, 72]" data-desc-midi="[72, 77, 76, 81, 71, 76, 74, 79, 69, 74, 72, 77, 67, 72, 71, 76, 65, 71, 69, 74, 64, 69, 67, 72, 62, 67, 65, 71, 60]">
             <p class="exercise-desc">56) This sequence is comprised of intervals of ascending seconds and descending fourths that are diatonic to the C Major (or Ionian) scale.</p>
             <div class="web-audio-bar" role="region" aria-label="Interactive audio preview and key transposition"></div>
             <img width="2400" height="1150" loading="lazy" decoding="async" src="images/Ionian (1563MS1).png" alt="Exercise 56: 1-5-6-3 [4D-2U-4D] Melodic Sequence in C Major" class="notation-img">
@@ -4392,6 +4392,8 @@
 
     const KEYS = [
         { label: "C Major (Original)", param: "C", tonicMidi: 60, useFlats: false },
+        { label: "F# Major", param: "Fs", tonicMidi: 54, useFlats: false },
+        { label: "Gb Major", param: "Gb", tonicMidi: 54, useFlats: true },
         { label: "G Major", param: "G", tonicMidi: 55, useFlats: false },
         { label: "Ab Major", param: "Ab", tonicMidi: 56, useFlats: true },
         { label: "A Major", param: "A", tonicMidi: 57, useFlats: false },
@@ -4403,9 +4405,7 @@
         { label: "D Major", param: "D", tonicMidi: 62, useFlats: false },
         { label: "Eb Major", param: "Eb", tonicMidi: 63, useFlats: true },
         { label: "E Major", param: "E", tonicMidi: 64, useFlats: false },
-        { label: "F Major", param: "F", tonicMidi: 65, useFlats: true },
-        { label: "F# Major", param: "Fs", tonicMidi: 66, useFlats: false },
-        { label: "Gb Major", param: "Gb", tonicMidi: 66, useFlats: true }
+        { label: "F Major", param: "F", tonicMidi: 65, useFlats: true }
     ];
 
     const NOTE_TO_PC = {
@@ -4456,27 +4456,19 @@
         osc.stop(startTime + durationSec);
     }
 
-     function transposeMidisForSingerRange(baseMidis, semitoneShift) {
-     if (!baseMidis || !baseMidis.length) return [];
-     const shifted = baseMidis.map(m => m + semitoneShift);
-     if (semitoneShift === 0) return shifted;
-     const minM = Math.min.apply(null, shifted);
-     const maxM = Math.max.apply(null, shifted);
-     const midPoint = (minM + maxM) / 2;
-     const distUp = Math.abs(midPoint - 67);
-     const distDown = Math.abs((midPoint - 12) - 67);
-     const octaveOffset = (distDown < distUp) ? -12 : 0;
-     return shifted.map(m => m + octaveOffset);
- }
-
+    function transposeMidisForSingerRange(baseMidis, targetTonicMidi) {
+        if (!baseMidis || !baseMidis.length) return [];
+        const shift = targetTonicMidi - 60;
+        return baseMidis.map(m => m + shift);
+    }
 
     function transposeText(rawText, keyObj) {
-        if (keyObj.semitones === 0) return rawText;
+        if (keyObj.tonicMidi === 60) return rawText;
         const scaleNames = keyObj.useFlats ? FLAT_NAMES : SHARP_NAMES;
         return rawText.replace(/([A-G](?:#|b)?)/g, (match) => {
             const pc = NOTE_TO_PC[match];
             if (pc === undefined) return match;
-            return scaleNames[(pc + keyObj.semitones) % 12];
+            return scaleNames[(pc + (keyObj.tonicMidi - 60)) % 12];
         });
     }
 
@@ -4527,7 +4519,7 @@
             item.textNode.nodeValue = " " + transposeText(item.originalText, newKey);
 
             if (item.descLabelEl && item.descTextNode) {
-                item.descLabelEl.textContent = newKey.semitones === 0
+                item.descLabelEl.textContent = newKey.tonicMidi === 60
                     ? "Descending Mirror Sequence (C Major Notes):"
                     : `Descending Mirror Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
                 item.descTextNode.nodeValue = " " + transposeText(item.descOriginalText, newKey);
@@ -4651,7 +4643,7 @@
             if (activeBtn === playAscBtn) {
                 stopPlayback();
             } else {
-                playSequence(ascMidis, "asc", currentKey.semitones, Number(tempoInput.value), playAscBtn);
+                playSequence(ascMidis, "asc", currentKey.tonicMidi, Number(tempoInput.value), playAscBtn);
             }
         });
 
@@ -4659,7 +4651,7 @@
             if (activeBtn === playDescBtn) {
                 stopPlayback();
             } else {
-                playSequence(descMidis.length ? descMidis : ascMidis, "desc", currentKey.semitones, Number(tempoInput.value), playDescBtn);
+                playSequence(descMidis.length ? descMidis : ascMidis, "desc", currentKey.tonicMidi, Number(tempoInput.value), playDescBtn);
             }
         });
 
@@ -4686,7 +4678,7 @@
       }
     });
 
-    if (currentKey.semitones !== 0) {
+    if (currentKey.tonicMidi !== 60) {
         applyGlobalKey(currentKey, false);
     }
 })();
