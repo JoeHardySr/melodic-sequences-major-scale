@@ -4513,7 +4513,7 @@
         currentKey = newKey;
         allSelects.forEach(sel => { sel.value = newKey.param; });
         noteTargets.forEach(item => {
-            item.labelEl.textContent = newKey.semitones === 0
+            item.labelEl.textContent = newKey.tonicMidi === 60
                 ? "Full Ascending Sequence (C Major Notes):"
                 : `Full Ascending Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
             item.textNode.nodeValue = " " + transposeText(item.originalText, newKey);
