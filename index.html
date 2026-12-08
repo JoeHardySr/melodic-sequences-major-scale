@@ -4339,7 +4339,7 @@
     }
     function playSequence(baseMidis, semitoneShift, bpm, btn) {
         stopPlayback();
-    function playSequence(baseMidis, semitoneShift, bpm, btn) {
+        if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; audioCtx = new Ctx(); }
         stopPlayback();
         if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; audioCtx = new Ctx(); }
         if (audioCtx.state === "suspended") audioCtx.resume();
