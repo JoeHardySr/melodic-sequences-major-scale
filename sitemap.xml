@@ -1,13 +1,9 @@
-SITEMAP_NS = "http://sitemaps.org" + "/schemas/sitemap/0.9"
-SITEMAP_NS = "http://sitemaps.org" + "/schemas/sitemap/0.9"
-with open("dist/sitemap.xml", "w", encoding="utf-8") as f:
-    f.write(f"""<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="{SITEMAP_NS}">
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>{SITE_URL}/</loc>
-    <lastmod>{datetime.date.today().isoformat()}</lastmod>
+    <loc>https://joehardysr.github.io/melodic-sequences-major-scale/</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
 </urlset>
-""")
