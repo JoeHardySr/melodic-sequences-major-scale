@@ -4280,21 +4280,21 @@
 (function () {
     "use strict";
     const KEYS = [
-        { label: "F# Major", param: "Fs", tonicMidi: 54, useFlats: false },
-        { label: "Gb Major", param: "Gb", tonicMidi: 54, useFlats: true },
-        { label: "G Major", param: "G", tonicMidi: 55, useFlats: false },
-        { label: "Ab Major", param: "Ab", tonicMidi: 56, useFlats: true },
-        { label: "A Major", param: "A", tonicMidi: 57, useFlats: false },
-        { label: "Bb Major", param: "Bb", tonicMidi: 58, useFlats: true },
-        { label: "B Major", param: "B", tonicMidi: 59, useFlats: false },
-        { label: "Cb Major", param: "Cb", tonicMidi: 59, useFlats: true },
-        { label: "C Major (Original)", param: "C", tonicMidi: 60, useFlats: false },
-        { label: "C# Major", param: "Cs", tonicMidi: 61, useFlats: false },
-        { label: "Db Major", param: "Db", tonicMidi: 61, useFlats: true },
-        { label: "D Major", param: "D", tonicMidi: 62, useFlats: false },
-        { label: "Eb Major", param: "Eb", tonicMidi: 63, useFlats: true },
+        { label: "F Major", param: "F", tonicMidi: 65, useFlats: true },
         { label: "E Major", param: "E", tonicMidi: 64, useFlats: false },
-        { label: "F Major", param: "F", tonicMidi: 65, useFlats: true }
+        { label: "Eb Major", param: "Eb", tonicMidi: 63, useFlats: true },
+        { label: "D Major", param: "D", tonicMidi: 62, useFlats: false },
+        { label: "Db Major", param: "Db", tonicMidi: 61, useFlats: true },
+        { label: "C# Major", param: "Cs", tonicMidi: 61, useFlats: false },
+        { label: "C Major (Original)", param: "C", tonicMidi: 60, useFlats: false },
+        { label: "Cb Major", param: "Cb", tonicMidi: 59, useFlats: true },
+        { label: "B Major", param: "B", tonicMidi: 59, useFlats: false },
+        { label: "Bb Major", param: "Bb", tonicMidi: 58, useFlats: true },
+        { label: "A Major", param: "A", tonicMidi: 57, useFlats: false },
+        { label: "Ab Major", param: "Ab", tonicMidi: 56, useFlats: true },
+        { label: "G Major", param: "G", tonicMidi: 55, useFlats: false },
+        { label: "Gb Major", param: "Gb", tonicMidi: 54, useFlats: true },
+        { label: "F# Major", param: "Fs", tonicMidi: 54, useFlats: false }
     ];
     const DEFAULT_KEY = KEYS.find(k => k.param === "C");
     const NOTE_TO_PC = { "C": 0, "B#": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "Fb": 4, "F": 5, "E#": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11 };
