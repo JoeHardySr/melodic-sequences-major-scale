@@ -1,9 +1,11 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://sitemaps.org">
+with open("dist/sitemap.xml", "w", encoding="utf-8") as f:
+    f.write(f"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="{SITEMAP_NS}">
   <url>
-    <loc>https://joehardysr.github.io/melodic-sequences-major-scale/</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>{SITE_URL}/</loc>
+    <lastmod>{datetime.date.today().isoformat()}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
 </urlset>
+""")
