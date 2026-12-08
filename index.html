@@ -245,7 +245,9 @@
         .web-audio-select { font-size: 12.5px; padding: 3px 6px; border: 1px solid #bbc0c4; border-radius: 4px; background: #ffffff; }
         .web-audio-tempo { width: 75px; cursor: pointer; }
         .web-anchor-link { margin-left: auto; text-decoration: none; color: #57606a; font-size: 12px; padding: 2px 6px; border-radius: 4px; }
-        .web-anchor-link:hover { background: #eaeef2; color: #0969da; }
+        #google_translate_element { display: inline-flex; align-items: center; }
+        .goog-te-gadget { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; font-size: 12px !important; color: #24292f !important; }
+        .goog-te-gadget select { font-size: 12.5px; padding: 3px 6px; border: 1px solid #bbc0c4; border-radius: 4px; background: #ffffff; color: #1f2328; }
         @media print { .web-audio-bar, .data-saver-bar, .sec-toggle-hint { display: none !important; } }
     </style>
 </head>
@@ -6022,8 +6024,62 @@
             document.body.classList.toggle("low-data-mode");
             syncDataLabel();
         });
+        // Read Aloud (Web Speech API)
+        const readBtn = document.createElement("button");
+        readBtn.type = "button"; readBtn.className = "web-audio-btn";
+        readBtn.textContent = "🔊 Read Page Aloud";
+        let isReading = false;
+        const stopReading = () => {
+            if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+            isReading = false;
+            readBtn.classList.remove("is-playing");
+            readBtn.textContent = "🔊 Read Page Aloud";
+        };
+        readBtn.addEventListener("click", () => {
+            if (!("speechSynthesis" in window)) {
+                alert("Read Aloud is not supported in this browser.");
+                return;
+            }
+            if (isReading) { stopReading(); return; }
+            const openSections = allSectionDetails.filter(d => d.open);
+            const scope = openSections.length ? openSections : [document.body];
+            const parts = [];
+            scope.forEach(sec => {
+                sec.querySelectorAll("h2, .section-subtitle, h3, .exercise-desc").forEach(el => {
+                    const txt = el.textContent.trim();
+                    if (txt) parts.push(txt);
+                });
+            });
+            const utterance = new SpeechSynthesisUtterance(parts.join(". "));
+            utterance.lang = document.documentElement.lang || "en-US";
+            utterance.onend = stopReading;
+            utterance.onerror = stopReading;
+            isReading = true;
+            readBtn.classList.add("is-playing");
+            readBtn.textContent = "■ Stop Reading";
+            window.speechSynthesis.speak(utterance);
+        });
+        window.addEventListener("beforeunload", stopReading);
+
+        // Google Translate Language Switcher
+        const translateWrap = document.createElement("div");
+        translateWrap.id = "google_translate_element";
+        window.googleTranslateElementInit = function () {
+            new window.google.translate.TranslateElement({
+                pageLanguage: "en",
+                layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE,
+                autoDisplay: false
+            }, "google_translate_element");
+        };
+        const gtScript = document.createElement("script");
+        gtScript.src = "https://google.com";
+        gtScript.async = true;
+        document.body.appendChild(gtScript);
+
         ctrlBar.appendChild(expandBtn);
         ctrlBar.appendChild(dataBtn);
+        ctrlBar.appendChild(readBtn);
+        ctrlBar.appendChild(translateWrap);
         allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
     }
 
