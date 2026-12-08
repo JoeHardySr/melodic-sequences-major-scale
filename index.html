@@ -215,7 +215,15 @@
         }
         :root { color-scheme: light; }
         html, body { background-color: #ffffff !important; color: #111111 !important; }
-        .notation-img { background-color: #ffffff !important; padding: 8px; border-radius: 4px; }
+        .cover-img, .notation-img { background-color: #ffffff !important; image-rendering: -webkit-optimize-contrast; }
+        .notation-img { padding: 8px; border-radius: 4px; }
+        body.low-data-mode .notation-img { display: none !important; }
+        .data-saver-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 18px auto 24px auto; padding: 10px 16px; background: #f4f6f8; border: 1px solid #d0d7de; border-radius: 6px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; color: #24292f; }
+        .sec-details { margin-top: 28px; border-top: 1px solid #e5e7eb; padding-top: 8px; }
+        .sec-summary { cursor: pointer; list-style: none; text-align: center; padding: 8px 12px; border-radius: 6px; }
+        .sec-summary::-webkit-details-marker { display: none; }
+        .sec-summary:hover { background: #f6f8fa; }
+        .sec-toggle-hint { display: inline-block; margin-top: 4px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; font-weight: 500; color: #0969da; }
         .exercise { scroll-margin-top: 16px; }
         .sample-cta { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: center; margin: 14px auto 18px auto; padding: 12px 24px; background: #f4f6f8; border: 1px solid #d0d7de; border-radius: 6px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13.5px; color: #24292f; line-height: 1.65; }
         .sample-cta-title { font-weight: 700; font-size: 14.5px; color: #1f2328; }
@@ -231,14 +239,14 @@
         .web-audio-tempo { width: 75px; cursor: pointer; }
         .web-anchor-link { margin-left: auto; text-decoration: none; color: #57606a; font-size: 12px; padding: 2px 6px; border-radius: 4px; }
         .web-anchor-link:hover { background: #eaeef2; color: #0969da; }
-        @media print { .web-audio-bar { display: none !important; } }
+        @media print { .web-audio-bar, .data-saver-bar, .sec-toggle-hint { display: none !important; } }
     </style>
 </head>
 <body>
 
         <section class="front-matter">
         <div class="cover-showcase" style="text-align:center; margin: 16px 0 28px 0;">
-            <a href="https://amazon.com" target="_blank" rel="noopener">
+            <a href="https://amazon.com/dp/B0HTP65WQZ/" target="_blank" rel="noopener">
                 <img class="cover-img" src="images/ms1frontcover.png" alt="Melodic Sequences (Volume 1): The Major Scale Front Cover" style="width:100%; max-width:100%; height:auto; display:block; margin:0 auto;" onerror="this.parentElement.parentElement.style.display='none'">
             </a>
         </div>
@@ -4276,7 +4284,7 @@
         <p>Joseph Hardy has a bachelor&rsquo;s degree in philosophy.&nbsp; He applies philosophical and mathematical methods to music in order to obtain practical results for musicians.&nbsp; He has been playing the keyboard and other instruments by ear for more than 20 years.</p>
     </div>
     <div class="cover-showcase" style="text-align:center; margin: 36px auto 24px auto;">
-        <a href="https://amazon.com" target="_blank" rel="noopener">
+        <a href="https://amazon.com/dp/B0HTP65WQZ/" target="_blank" rel="noopener">
             <img class="cover-img" src="images/ms1backcover.png" alt="Melodic Sequences (Volume 1): The Major Scale Back Cover" style="width:100%; max-width:100%; height:auto; display:block; margin:0 auto;" onerror="this.parentElement.parentElement.style.display='none'">
         </a>
     </div>
@@ -4331,6 +4339,8 @@
     }
     function playSequence(baseMidis, semitoneShift, bpm, btn) {
         stopPlayback();
+    function playSequence(baseMidis, semitoneShift, bpm, btn) {
+        stopPlayback();
         if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; audioCtx = new Ctx(); }
         if (audioCtx.state === "suspended") audioCtx.resume();
         const midis = (baseMidis || []).map(m => m + (semitoneShift - 60));
@@ -4346,11 +4356,11 @@
     let currentKey = KEYS.find(k => k.param.toLowerCase() === requestedKeyParam) || DEFAULT_KEY;
     const allSelects = [], noteTargets = [];
 
- function applyGlobalKey(newKey, updateUrl) {
-     currentKey = newKey;
-     allSelects.forEach(sel => { sel.value = newKey.param; });
-     noteTargets.forEach(item => {
-         item.labelEl.textContent = newKey.tonicMidi === 60 ? "Full Ascending Sequence (C Major Notes):" : `Full Ascending Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
+    function applyGlobalKey(newKey, updateUrl) {
+        currentKey = newKey;
+        allSelects.forEach(sel => { sel.value = newKey.param; });
+        noteTargets.forEach(item => {
+            item.labelEl.textContent = newKey.tonicMidi === 60 ? "Full Ascending Sequence (C Major Notes):" : `Full Ascending Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
             item.textNode.nodeValue = " " + transposeText(item.originalText, newKey);
             if (item.descLabelEl && item.descTextNode) {
                 item.descLabelEl.textContent = newKey.tonicMidi === 60 ? "Descending Mirror Sequence (C Major Notes):" : `Descending Mirror Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
@@ -4364,6 +4374,77 @@
             window.history.replaceState(null, "", url.toString());
         }
     }
+
+    // Wrap each section in a collapsible <details> (Section 1 open by default to save bandwidth)
+    const sectionHeadings = Array.from(document.querySelectorAll("h2")).filter(h => /^Section \d+$/.test(h.textContent.trim()));
+    const allSectionDetails = [];
+    sectionHeadings.forEach((h2, idx) => {
+        const details = document.createElement("details");
+        details.className = "sec-details";
+        if (idx === 0) details.open = true;
+        const summary = document.createElement("summary");
+        summary.className = "sec-summary";
+        const sub = h2.nextElementSibling && h2.nextElementSibling.classList.contains("section-subtitle") ? h2.nextElementSibling : null;
+        const hint = document.createElement("span");
+        hint.className = "sec-toggle-hint";
+        hint.textContent = details.open ? "▼ Hide Section Exercises" : "▶ Show Section Exercises (Saves Data Until Opened)";
+        details.addEventListener("toggle", () => {
+            hint.textContent = details.open ? "▼ Hide Section Exercises" : "▶ Show Section Exercises (Saves Data Until Opened)";
+        });
+        h2.parentNode.insertBefore(details, h2);
+        summary.appendChild(h2);
+        if (sub) summary.appendChild(sub);
+        summary.appendChild(hint);
+        details.appendChild(summary);
+        while (details.nextSibling) {
+            details.appendChild(details.nextSibling);
+        }
+        allSectionDetails.push(details);
+    });
+
+    // Data-Saver & Section Controls bar right above Section 1
+    if (allSectionDetails.length) {
+        const ctrlBar = document.createElement("div");
+        ctrlBar.className = "data-saver-bar";
+        const expandBtn = document.createElement("button");
+        expandBtn.type = "button"; expandBtn.className = "web-audio-btn";
+        expandBtn.textContent = "Expand All 20 Sections";
+        let allOpen = false;
+        expandBtn.addEventListener("click", () => {
+            allOpen = !allOpen;
+            allSectionDetails.forEach(d => { d.open = allOpen; });
+            expandBtn.textContent = allOpen ? "Collapse Sections 2–20" : "Expand All 20 Sections";
+        });
+        const dataBtn = document.createElement("button");
+        dataBtn.type = "button"; dataBtn.className = "web-audio-btn";
+        const saveDataAuto = navigator.connection && navigator.connection.saveData;
+        if (saveDataAuto) document.body.classList.add("low-data-mode");
+        const syncDataLabel = () => {
+            dataBtn.textContent = document.body.classList.contains("low-data-mode")
+                ? "Data-Saver: ON (Audio Only — Tap to Show Sheet Music)"
+                : "Data-Saver: OFF (Tap for Audio-Only Low Data)";
+        };
+        syncDataLabel();
+        dataBtn.addEventListener("click", () => {
+            document.body.classList.toggle("low-data-mode");
+            syncDataLabel();
+        });
+        ctrlBar.appendChild(expandBtn);
+        ctrlBar.appendChild(dataBtn);
+        allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
+    }
+
+    // Automatically open target section if user clicks a TOC link or #ex- anchor
+    function openTargetSection() {
+        const hash = window.location.hash;
+        if (!hash) return;
+        const target = document.querySelector(hash);
+        if (!target) return;
+        const parentDetails = target.closest("details.sec-details") || target.querySelector("details.sec-details");
+        if (parentDetails) parentDetails.open = true;
+    }
+    window.addEventListener("hashchange", openTargetSection);
+    openTargetSection();
 
     document.querySelectorAll(".exercise").forEach((exEl) => {
         if (!exEl.querySelector(".notation-img")) return;
