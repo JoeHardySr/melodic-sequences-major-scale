@@ -6259,7 +6259,7 @@
         return parts.filter(Boolean).join(" ");
     }
 
-    const sectionHeadings = Array.from(document.querySelectorAll("h2")).filter(h => /^Section \d+$/.test(h.textContent.trim()));
+    const sectionHeadings = Array.from(document.querySelectorAll("h2")).filter(h => /^Section\s+\d+\b/i.test(h.textContent.trim()));
     const allSectionDetails = [];
     sectionHeadings.forEach((h2, idx) => {
         const details = document.createElement("details");
