@@ -5998,59 +5998,67 @@
         return { raw: tok.trim(), acc, deg, semi };
     }
 
-    // Exact chromatic approach & enclosure narration for Sections 15–20
+        // Jazz-idiomatic chromatic approach & surround narration for Sections 15–20
     function explainChromaticFormula(formulaCell) {
         const tokens = formulaCell.split("-").map(parseDegToken).filter(Boolean);
         if (!tokens.length) return "";
         const clauses = [];
         let i = 0;
+        let prevDeg = 1;
         while (i < tokens.length) {
             const cur = tokens[i];
             if (i === 0 && cur.acc === 0) {
                 clauses.push(cur.deg === 1 ? "This sequence begins on the root" : `This sequence begins on the ${DEG_WORDS[cur.deg]}`);
+                prevDeg = cur.deg;
                 i++;
                 continue;
             }
-            // Two successive accidentals = chromatic enclosure
+            // Two successive accidentals = directional chromatic surround
             if (i + 1 < tokens.length && tokens[i].acc !== 0 && tokens[i + 1].acc !== 0) {
                 const n1 = tokens[i], n2 = tokens[i + 1];
                 const isAtEndOfCell = (i + 2 >= tokens.length);
                 const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 2];
                 const d1 = (n1.semi - targetT.semi + 12) % 12;
                 const d2 = (n2.semi - targetT.semi + 12) % 12;
-                const dir1 = d1 >= 6 ? "below" : "above";
-                const dir2 = d2 >= 6 ? "below" : "above";
+                const dir1 = d1 >= 6 ? "lower" : "upper";
+                const dir2 = d2 >= 6 ? "lower" : "upper";
                 if (isAtEndOfCell) {
-                    clauses.push(`approaching the first note of the next cell from a chromatic ${dir1} followed by a chromatic from ${dir2}, then landing on the first note of the next cell`);
+                    clauses.push(`encloses the first note of the next cell with a ${dir1}-to-${dir2} chromatic surround, and resolves to the first note of the next cell`);
                     i += 2;
                 } else {
                     const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`approaching the ${targetWord} from a chromatic ${dir1} followed by a chromatic from ${dir2}, then landing on the ${targetWord}`);
+                    clauses.push(`encloses the ${targetWord} with a ${dir1}-to-${dir2} chromatic surround, and lands on the ${targetWord}`);
+                    prevDeg = targetT.deg;
                     i += 3;
                 }
                 continue;
             }
-            // Single accidental = chromatic approach note
+            // Single accidental = upper or lower chromatic neighbor
             if (cur.acc !== 0) {
                 const isAtEndOfCell = (i + 1 >= tokens.length);
                 const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 1];
                 const diff = (cur.semi - targetT.semi + 12) % 12;
-                const dir = diff >= 6 ? "below" : "above";
+                const dir = diff >= 6 ? "lower" : "upper";
                 if (isAtEndOfCell) {
-                    clauses.push(`chromatically approaching the first note of the next cell from ${dir}, then landing on the first note of the next cell`);
+                    clauses.push(`approaches the first note of the next cell via a ${dir} chromatic neighbor, and resolves to the first note of the next cell`);
                     i += 1;
                 } else {
                     const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`chromatically approaching the ${targetWord} from ${dir}, then landing on the ${targetWord}`);
+                    clauses.push(`approaches the ${targetWord} via a ${dir} chromatic neighbor, and lands on the ${targetWord}`);
+                    prevDeg = targetT.deg;
                     i += 2;
                 }
                 continue;
             }
-            // Standard diatonic chord tone step
+            // Standard diatonic chord tone motion (step vs. leap)
+            const isStep = (Math.abs(cur.deg - prevDeg) === 1) || (prevDeg === 1 && cur.deg === 7) || (prevDeg === 7 && cur.deg === 1);
+            const verb = isStep ? "steps" : "leaps";
+            const dirMove = (prevDeg === 1 && cur.deg >= 6) ? "down" : (prevDeg === 7 && cur.deg === 1) ? "up" : (cur.deg < prevDeg ? "down" : "up");
             if (cur.deg === 1 && i === tokens.length - 1) {
-                clauses.push("then returning to the root");
+                clauses.push(`then ${verb} ${dirMove} to the root`);
             } else {
-                clauses.push(`moving to the ${DEG_WORDS[cur.deg]}`);
+                clauses.push(`${verb} ${dirMove} to the ${DEG_WORDS[cur.deg]}`);
+                prevDeg = cur.deg;
             }
             i++;
         }
