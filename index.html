@@ -6262,14 +6262,143 @@
         } else if (/^How to Use This Book$/i.test(t)) {
             howToH2 = h2;
             h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
-        } else if (/^About the Author$/i.test(t)) {
+                } else if (/^About the Author$/i.test(t)) {
             authorH2 = h2;
             h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
         }
     });
 
+    // Chunk vii: Back Cover narration placed TOP-CENTER right above back cover image
+    const backCoverText = "Back Cover Synopsis: Volume 1 of the Melodic Sequences series features over 100 melodic sequences using the C Major scale and is written in standard musical notation with treble and bass clefs. The sequences are grouped by the melodic intervals used in their construction, and these intervals appear before each sequence. The solfège syllable and scale degree number corresponding to each note are indicated as well. Sequences with chromatic approach notes to chord tones of diatonic chords are also presented. The book concludes with a section on chromatic enclosures. Although all melodic sequences are not covered here, the focus rests on the two-, three-, and four-note groupings that fit nicely within the diatonic chords in the scale. About the Author: Joseph Hardy has a bachelor's degree in philosophy. He applies philosophical and mathematical methods to music in order to obtain practical results for musicians. He has been playing the keyboard and other instruments by ear for more than 20 years.";
+    const backCoverImg = document.querySelector('img[src*="backcover"], img[alt*="Back Cover"]');
+    if (backCoverImg) {
+        const backWrap = document.createElement("div");
+        backWrap.style.textAlign = "center";
+        backWrap.style.margin = "24px 0 10px 0";
+        backWrap.appendChild(createInlineReadBtn("🔊 Read Back Cover", () => backCoverText));
+        const backParent = backCoverImg.closest("div, p, figure") || backCoverImg;
+        backParent.insertAdjacentElement("beforebegin", backWrap);
+    }
+
+    // Top Control Bar: placed directly after Front Cover image and before Title
+    if (allSectionDetails.length) {
+        const ctrlBar = document.createElement("div");
+        ctrlBar.className = "data-saver-bar";
+        const expandBtn = document.createElement("button");
+        expandBtn.type = "button"; expandBtn.className = "web-audio-btn";
+        expandBtn.textContent = "Expand All 20 Sections";
+        let allOpen = false;
+        expandBtn.addEventListener("click", () => {
+            allOpen = !allOpen;
+            allSectionDetails.forEach(d => { d.open = allOpen; });
+            expandBtn.textContent = allOpen ? "Collapse Sections 2–20" : "Expand All 20 Sections";
+        });
+        const dataBtn = document.createElement("button");
+        dataBtn.type = "button"; dataBtn.className = "web-audio-btn";
+        const saveDataAuto = navigator.connection && navigator.connection.saveData;
+        if (saveDataAuto) document.body.classList.add("low-data-mode");
+        const syncDataLabel = () => {
+            dataBtn.textContent = document.body.classList.contains("low-data-mode")
+                ? "Data-Saver: ON (Audio Only — Tap to Show Sheet Music)"
+                : "Data-Saver: OFF (Tap for Audio-Only Low Data)";
+        };
+        syncDataLabel();
+        dataBtn.addEventListener("click", () => {
+            document.body.classList.toggle("low-data-mode");
+            syncDataLabel();
+        });
+
+        const fullBookBtn = document.createElement("button");
+        fullBookBtn.type = "button"; fullBookBtn.className = "web-audio-btn";
+        fullBookBtn.dataset.defaultLabel = "🔊 Read Full Book";
+        fullBookBtn.textContent = fullBookBtn.dataset.defaultLabel;
+        fullBookBtn.addEventListener("click", () => {
+            const bookParts = [
+                getChunkFrontMatter(),
+                getHeadingSectionText(tocH2),
+                getHeadingSectionText(introH2),
+                getHeadingSectionText(howToH2)
+            ];
+            allSectionDetails.filter(d => d.open).forEach(sec => {
+                bookParts.push(sec.querySelector("h2")?.textContent.replace(/🔊.*$/, "").trim() || "");
+                sec.querySelectorAll(".exercise").forEach(ex => bookParts.push(buildExerciseNarration(ex)));
+            });
+            bookParts.push(getHeadingSectionText(authorH2));
+            bookParts.push(backCoverText);
+            speakText(bookParts.filter(Boolean).join(". "), fullBookBtn);
+        });
+
+        const translateWrap = document.createElement("div");
+        translateWrap.id = "google_translate_element";
+        window.googleTranslateElementInit = function () {
+            new window.google.translate.TranslateElement({
+                pageLanguage: "en",
+                autoDisplay: false
+            }, "google_translate_element");
+        };
+        const gtScript = document.createElement("script");
+        gtScript.src = "https://translate.google" + ".com/translate_a/element.js?cb=googleTranslateElementInit";
+        gtScript.async = true;
+        document.body.appendChild(gtScript);
+
+        ctrlBar.appendChild(fullBookBtn);
+        ctrlBar.appendChild(dataBtn);
+        ctrlBar.appendChild(expandBtn);
+        ctrlBar.appendChild(translateWrap);
+
+        if (frontCoverImg) {
+            const coverWrapper = frontCoverImg.closest("div, p, figure") || frontCoverImg;
+            coverWrapper.insertAdjacentElement("afterend", ctrlBar);
+        } else if (mainTitle) {
+            mainTitle.parentNode.insertBefore(ctrlBar, mainTitle);
+        } else {
+            allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
         }
-            const keyLabel = document.createElement("label"); keyLabel.className = "web-audio-label"; keyLabel.textContent = "Key: ";
+    }
+
+    function openTargetSection() {
+        const hash = window.location.hash;
+        if (!hash) return;
+        const target = document.querySelector(hash);
+        if (!target) return;
+        const parentDetails = target.closest("details.sec-details") || target.querySelector("details.sec-details");
+        if (parentDetails) parentDetails.open = true;
+    }
+    window.addEventListener("hashchange", openTargetSection);
+    openTargetSection();
+
+    document.querySelectorAll(".exercise").forEach((exEl) => {
+        const exId = exEl.id;
+        let ascLi = null, descLi = null;
+        exEl.querySelectorAll("li").forEach((li) => {
+            const strong = li.querySelector("strong");
+            if (!strong) return;
+            if (strong.textContent.includes("Full Ascending Sequence (C Major Notes)")) ascLi = li;
+            if (strong.textContent.includes("Descending Mirror Sequence (C Major Notes)")) descLi = li;
+        });
+        if (ascLi) {
+            const ascLabel = ascLi.querySelector("strong"), ascTextNode = ascLabel.nextSibling, ascOriginal = ascTextNode ? ascTextNode.nodeValue.trim() : "";
+            const descLabel = descLi ? descLi.querySelector("strong") : null, descTextNode = descLabel ? descLabel.nextSibling : null, descOriginal = descTextNode ? descTextNode.nodeValue.trim() : "";
+            if (ascTextNode) noteTargets.push({ labelEl: ascLabel, textNode: ascTextNode, originalText: ascOriginal, descLabelEl: descLabel, descTextNode: descTextNode, descOriginalText: descOriginal });
+        }
+
+        const readExBtn = document.createElement("button");
+        readExBtn.type = "button";
+        readExBtn.className = "web-audio-btn";
+        readExBtn.dataset.defaultLabel = "🔊 Read Exercise";
+        readExBtn.textContent = readExBtn.dataset.defaultLabel;
+        readExBtn.addEventListener("click", () => speakText(buildExerciseNarration(exEl), readExBtn));
+
+        const hasNotation = !!exEl.querySelector(".notation-img");
+        const bar = exEl.querySelector(".web-audio-bar") || document.createElement("div");
+        bar.className = "web-audio-bar";
+
+        if (hasNotation) {
+            const ascMidis = JSON.parse(exEl.dataset.ascMidi || "[]"), descMidis = JSON.parse(exEl.dataset.descMidi || "[]");
+            const badge = document.createElement("span"); badge.className = "web-audio-badge"; badge.textContent = "Interactive Preview";
+            const playAscBtn = document.createElement("button"); playAscBtn.type = "button"; playAscBtn.className = "web-audio-btn"; playAscBtn.dataset.defaultLabel = "▶ Play Ascending"; playAscBtn.textContent = playAscBtn.dataset.defaultLabel;
+            const playDescBtn = document.createElement("button"); playDescBtn.type = "button"; playDescBtn.className = "web-audio-btn"; playDescBtn.dataset.defaultLabel = "▶ Play Mirror"; playDescBtn.textContent = playDescBtn.dataset.defaultLabel;
+            const keyLabel = document.createElement("label");
             const keySelect = document.createElement("select"); keySelect.className = "web-audio-select";
             KEYS.forEach((k) => { const opt = document.createElement("option"); opt.value = k.param; opt.textContent = k.label; keySelect.appendChild(opt); });
             keySelect.value = currentKey.param; allSelects.push(keySelect); keyLabel.appendChild(keySelect);
