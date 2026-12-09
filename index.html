@@ -5964,8 +5964,8 @@
         if (keyObj.tonicMidi === 60) return rawText;
         return rawText.replace(/\b([A-G](?:bb|##|b|#)?)\b/g, (match) => transposeNoteStrict(match, keyObj));
     }
-
     // Clean prose for TTS ("3-note" -> "three note" and compound hyphenated words)
+
     function cleanProseForSpeech(text) {
         const numMap = { "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight" };
         return text
@@ -5976,30 +5976,35 @@
             .trim();
     }
 
-    // Format notes with commas between notes and semicolons between cells ("C-B B-A" -> "C, B; B, A")
+    // Format notes: split on "-" first so "Bb" becomes "B flat" with no comma between B and flat
     function formatNotesForSpeech(notesStr) {
-        const spelled = notesStr
-            .replace(/\b([A-G])bb\b/g, "$1 double-flat")
-            .replace(/\b([A-G])##\b/g, "$1 double-sharp")
-            .replace(/\b([A-G])b\b/g, "$1 flat")
-            .replace(/\b([A-G])#\b/g, "$1 sharp");
-        const cells = spelled.trim().split(/\s+/);
-        return cells.map(cell => cell.split("-").map(n => n.trim()).filter(Boolean).join(", ")).join("; ");
+        const cells = notesStr.trim().split(/\s+/);
+        return cells.map(cell =>
+            cell.split("-")
+                .map(n => n.trim()
+                    .replace(/^([A-G])bb$/, "$1 double-flat")
+                    .replace(/^([A-G])##$/, "$1 double-sharp")
+                    .replace(/^([A-G])b$/, "$1 flat")
+                    .replace(/^([A-G])#$/, "$1 sharp"))
+                .filter(Boolean)
+                .join(", ")
+        ).join("; ");
     }
 
     const DEG_WORDS = { 1: "root", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh" };
     function parseDegToken(tok) {
-        const m = tok.trim().match(/^(bb|##|b|#)?([1-7])$/);
+        const cleanTok = tok.replace(/[^#b1-7]/g, "").trim();
+        const m = cleanTok.match(/^(bb|##|b|#)?([1-7])$/);
         if (!m) return null;
         const accStr = m[1] || "";
         const deg = parseInt(m[2], 10);
         const acc = accStr === "#" ? 1 : accStr === "##" ? 2 : accStr === "b" ? -1 : accStr === "bb" ? -2 : 0;
         const semi = (MAJOR_OFFSETS[deg - 1] + acc + 12) % 12;
-        return { raw: tok.trim(), acc, deg, semi };
+        return { raw: cleanTok, acc, deg, semi };
     }
 
-        // Jazz-idiomatic chromatic approach & surround narration for Sections 15–20
-    function explainChromaticFormula(formulaCell) {
+    // Unified jazz/theory narration for ALL sections (1–20): steps, leaps, chromatic neighbors & surrounds
+    function explainMelodicCell(formulaCell, vecSteps) {
         const tokens = formulaCell.split("-").map(parseDegToken).filter(Boolean);
         if (!tokens.length) return "";
         const clauses = [];
@@ -6050,10 +6055,15 @@
                 }
                 continue;
             }
-            // Standard diatonic chord tone motion (step vs. leap)
+            // Standard diatonic motion (step vs. leap + up vs. down)
+            const vecToken = vecSteps[i - 1] || "";
             const isStep = (Math.abs(cur.deg - prevDeg) === 1) || (prevDeg === 1 && cur.deg === 7) || (prevDeg === 7 && cur.deg === 1);
             const verb = isStep ? "steps" : "leaps";
-            const dirMove = (prevDeg === 1 && cur.deg >= 6) ? "down" : (prevDeg === 7 && cur.deg === 1) ? "up" : (cur.deg < prevDeg ? "down" : "up");
+            let dirMove = "up";
+            if (vecToken.endsWith("D")) dirMove = "down";
+            else if (vecToken.endsWith("U")) dirMove = "up";
+            else dirMove = (prevDeg === 1 && cur.deg >= 6) ? "down" : (prevDeg === 7 && cur.deg === 1) ? "up" : (cur.deg < prevDeg ? "down" : "up");
+
             if (cur.deg === 1 && i === tokens.length - 1) {
                 clauses.push(`then ${verb} ${dirMove} to the root`);
             } else {
@@ -6064,25 +6074,13 @@
         }
         return clauses.join(", ") + ".";
     }
-    function explainFormulaNaturally(formulaLineText, isChromaticSection) {
+
+    function explainFormulaNaturally(formulaLineText) {
         const clean = formulaLineText.replace(/^Formula\s*&?\s*Interval Vector:\s*/i, "").trim();
         const vecMatch = clean.match(/\[([^\]]+)\]/);
         const formulaPart = clean.replace(/\[[^\]]+\]/, "").trim();
-        if (isChromaticSection) {
-            return explainChromaticFormula(formulaPart);
-        }
-        const spokenFormula = formulaPart.split("-").map(d => d.trim()).join(", ");
-        let vecSentence = "";
-        if (vecMatch) {
-            const steps = vecMatch[1].split("-").map(s => {
-                const m = s.trim().match(/^(\d+)([UD])?$/);
-                if (!m) return s.trim();
-                const dirWord = m[2] === "U" ? "up" : m[2] === "D" ? "down" : "";
-                return `${m[1]} ${dirWord}`.trim();
-            });
-            vecSentence = `, with an interval vector of ${steps.join(", then ")}`;
-        }
-        return `Its interval formula is ${spokenFormula}${vecSentence}.`;
+        const vecSteps = vecMatch ? vecMatch[1].split("-").map(s => s.trim()) : [];
+        return explainMelodicCell(formulaPart, vecSteps);
     }
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -6296,7 +6294,7 @@
         }
     });
 
-    const backCoverText = "Volume 1 of the Melodic Sequences series features over 100 melodic sequences using the C Major scale and is written in standard musical notation with treble and bass clefs. The sequences are grouped by the melodic intervals used in their construction, and these intervals appear before each sequence. The solfège syllable and scale degree number corresponding to each note are indicated as well. Sequences with chromatic approach notes to chord tones of diatonic chords are also presented. The book concludes with a section on chromatic enclosures. Although all melodic sequences are not covered here, the focus rests on the two-note, three-note, and four-note groupings that fit nicely within the diatonic chords in the scale. About the Author: Joseph Hardy has a bachelor's degree in philosophy. He applies philosophical and mathematical methods to music in order to obtain practical results for musicians. He has been playing the keyboard and other instruments by ear for more than 20 years.";
+    const backCoverText = "Volume 1 of the Melodic Sequences series features over 100 melodic sequences using the C Major scale and is written in standard musical notation with treble and bass clefs. The sequences are grouped by the melodic intervals used in their construction, and these intervals appear before each sequence. The solfège syllable and scale degree number corresponding to each note are indicated as well. Sequences with chromatic approach notes to chord tones of diatonic chords are also presented. The book concludes with a section on chromatic enclosures. Although all melodic sequences are not covered here, the focus rests on the two, three, and four-note groupings that fit nicely within the diatonic chords in the scale. About the Author: Joseph Hardy has a bachelor's degree in philosophy. He applies philosophical and mathematical methods to music in order to obtain practical results for musicians. He has been playing the keyboard and other instruments by ear for more than 20 years.";
     const backCoverImg = document.querySelector('img[src*="backcover"], img[alt*="Back Cover"]');
     if (backCoverImg) {
         const backWrap = document.createElement("div");
