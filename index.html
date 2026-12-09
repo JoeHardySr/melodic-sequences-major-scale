@@ -5965,16 +5965,26 @@
         return rawText.replace(/\b([A-G](?:bb|##|b|#)?)\b/g, (match) => transposeNoteStrict(match, keyObj));
     }
 
-    // Convert spoken note names & musical terms so TTS pronounces Cb, D#, Eb, bb7 naturally
+    // Clean prose for TTS ("3-note" -> "three note" and compound hyphenated words)
+    function cleanProseForSpeech(text) {
+        const numMap = { "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight" };
+        return text
+            .replace(/\b([1-8])-note\b/gi, (_, n) => `${numMap[n] || n} note`)
+            .replace(/\bchord-tone(s?)\b/gi, "chord tone$1")
+            .replace(/\bmovable-do\b/gi, "movable do")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    // Format notes with commas between notes and semicolons between cells ("C-B B-A" -> "C, B; B, A")
     function formatNotesForSpeech(notesStr) {
-        return notesStr
+        const spelled = notesStr
             .replace(/\b([A-G])bb\b/g, "$1 double-flat")
             .replace(/\b([A-G])##\b/g, "$1 double-sharp")
             .replace(/\b([A-G])b\b/g, "$1 flat")
-            .replace(/\b([A-G])#\b/g, "$1 sharp")
-            .replace(/-/g, " ")
-            .replace(/\s+/g, " ")
-            .trim();
+            .replace(/\b([A-G])#\b/g, "$1 sharp");
+        const cells = spelled.trim().split(/\s+/);
+        return cells.map(cell => cell.split("-").map(n => n.trim()).filter(Boolean).join(", ")).join("; ");
     }
 
     const DEG_WORDS = { 1: "root", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh" };
@@ -5988,7 +5998,7 @@
         return { raw: tok.trim(), acc, deg, semi };
     }
 
-    // Natural, music-theory-accurate narration for Sections 15–20 chromatic formulas
+    // Exact chromatic approach & enclosure narration for Sections 15–20
     function explainChromaticFormula(formulaCell) {
         const tokens = formulaCell.split("-").map(parseDegToken).filter(Boolean);
         if (!tokens.length) return "";
@@ -6001,39 +6011,82 @@
                 i++;
                 continue;
             }
-            // Two-note chromatic enclosure (below-then-above or above-then-below)
+            // Two successive accidentals = chromatic enclosure
             if (i + 1 < tokens.length && tokens[i].acc !== 0 && tokens[i + 1].acc !== 0) {
                 const n1 = tokens[i], n2 = tokens[i + 1];
-                // When enclosure ends the cell (e.g. 1-#1-b3 or 1-b3-#1), it resolves to the second (start of next cell)
-                const nextT = tokens[i + 2] || { deg: 2, acc: 0, semi: 2, implicitNextCell: true };
-                const d1 = (n1.semi - nextT.semi + 12) % 12;
-                const d2 = (n2.semi - nextT.semi + 12) % 12;
+                const isAtEndOfCell = (i + 2 >= tokens.length);
+                const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 2];
+                const d1 = (n1.semi - targetT.semi + 12) % 12;
+                const d2 = (n2.semi - targetT.semi + 12) % 12;
                 const dir1 = d1 >= 6 ? "below" : "above";
                 const dir2 = d2 >= 6 ? "below" : "above";
-                if (nextT.implicitNextCell) {
-                    clauses.push(`followed by a chromatic enclosure approaching the second, which is the beginning of the next cell, from ${dir1} and then from ${dir2}, resolving to it`);
+                if (isAtEndOfCell) {
+                    clauses.push(`approaching the first note of the next cell from a chromatic ${dir1} followed by a chromatic from ${dir2}, then landing on the first note of the next cell`);
+                    i += 2;
                 } else {
-                    clauses.push(`followed by a chromatic enclosure approaching the ${DEG_WORDS[nextT.deg]} from ${dir1} and then from ${dir2}, resolving to the ${DEG_WORDS[nextT.deg]}`);
+                    const targetWord = DEG_WORDS[targetT.deg];
+                    clauses.push(`approaching the ${targetWord} from a chromatic ${dir1} followed by a chromatic from ${dir2}, then landing on the ${targetWord}`);
+                    i += 3;
                 }
-                i += nextT.implicitNextCell ? 2 : 3;
                 continue;
             }
-            // Single chromatic approach note
+            // Single accidental = chromatic approach note
             if (cur.acc !== 0) {
-                const nextT = tokens[i + 1] || { deg: 2, acc: 0, semi: 2, implicitNextCell: true };
-                const diff = (cur.semi - nextT.semi + 12) % 12;
+                const isAtEndOfCell = (i + 1 >= tokens.length);
+                const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 1];
+                const diff = (cur.semi - targetT.semi + 12) % 12;
                 const dir = diff >= 6 ? "below" : "above";
-                if (nextT.implicitNextCell) {
-                    clauses.push(`followed by a chromatic approach note to the second, which is the beginning of the next cell, from ${dir}, resolving to it`);
+                if (isAtEndOfCell) {
+                    clauses.push(`chromatically approaching the first note of the next cell from ${dir}, then landing on the first note of the next cell`);
+                    i += 1;
                 } else {
-                    clauses.push(`followed by a chromatic approach note to the ${DEG_WORDS[nextT.deg]} from ${dir}, resolving to the ${DEG_WORDS[nextT.deg]}`);
+                    const targetWord = DEG_WORDS[targetT.deg];
+                    clauses.push(`chromatically approaching the ${targetWord} from ${dir}, then landing on the ${targetWord}`);
+                    i += 2;
                 }
-                i += nextT.implicitNextCell ? 1 : 2;
                 continue;
             }
             // Standard diatonic chord tone step
             if (cur.deg === 1 && i === tokens.length - 1) {
-                clauses.push("returning to the root");
+                clauses.push("then returning to the root");
+            } else {
+                clauses.push(`moving to the ${DEG_WORDS[cur.deg]}`);
+            }
+            i++;
+        }
+        return clauses.join(", ") + ".";
+    }
+
+    function explainFormulaNaturally(formulaLineText, isChromaticSection) {
+        const clean = formulaLineText.replace(/^Formula\s*&?\s*Interval Vector:\s*/i, "").trim();
+        const vecMatch = clean.match(/\[([^\]]+)\]/);
+        const formulaPart = clean.replace(/\[[^\]]+\]/, "").trim();
+        if (isChromaticSection) {
+                    const targetWord = DEG_WORDS[targetT.deg];
+                    clauses.push(`approaching the ${targetWord} from a chromatic ${dir1} followed by a chromatic from ${dir2}, then landing on the ${targetWord}`);
+                    i += 3;
+                }
+                continue;
+            }
+            // Single accidental = chromatic approach note
+            if (cur.acc !== 0) {
+                const isAtEndOfCell = (i + 1 >= tokens.length);
+                const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 1];
+                const diff = (cur.semi - targetT.semi + 12) % 12;
+                const dir = diff >= 6 ? "below" : "above";
+                if (isAtEndOfCell) {
+                    clauses.push(`chromatically approaching the first note of the next cell from ${dir}, then landing on the first note of the next cell`);
+                    i += 1;
+                } else {
+                    const targetWord = DEG_WORDS[targetT.deg];
+                    clauses.push(`chromatically approaching the ${targetWord} from ${dir}, then landing on the ${targetWord}`);
+                    i += 2;
+                }
+                continue;
+            }
+            // Standard diatonic chord tone step
+            if (cur.deg === 1 && i === tokens.length - 1) {
+                clauses.push("then returning to the root");
             } else {
                 clauses.push(`moving to the ${DEG_WORDS[cur.deg]}`);
             }
@@ -6049,7 +6102,7 @@
         if (isChromaticSection) {
             return explainChromaticFormula(formulaPart);
         }
-        const spokenFormula = formulaPart.split("-").map(d => d.trim()).join(" to ");
+        const spokenFormula = formulaPart.split("-").map(d => d.trim()).join(", ");
         let vecSentence = "";
         if (vecMatch) {
             const steps = vecMatch[1].split("-").map(s => {
@@ -6107,7 +6160,7 @@
             return;
         }
         stopReading();
-        const utterance = new SpeechSynthesisUtterance(text);
+        const utterance = new SpeechSynthesisUtterance(cleanProseForSpeech(text));
         utterance.lang = document.documentElement.lang || "en-US";
         utterance.onend = stopReading;
         utterance.onerror = stopReading;
@@ -6137,6 +6190,10 @@
 
     function buildExerciseNarration(exEl) {
         const desc = exEl.querySelector(".exercise-desc")?.textContent.replace(/\s+/g, " ").trim() || "";
+        const isFeaturedSample = !!exEl.querySelector(".notation-img");
+        if (!isFeaturedSample) {
+            return desc;
+        }
         const parentSec = exEl.closest("details.sec-details");
         const secTitle = parentSec?.querySelector("h2")?.textContent.trim() || "";
         const secNumMatch = secTitle.match(/Section (\d+)/);
@@ -6158,11 +6215,12 @@
         const parts = [desc];
         if (formulaRaw) parts.push(explainFormulaNaturally(formulaRaw, isChromatic));
         if (degRaw) {
-            const spokenDegs = degRaw.split("-").map(d => d.trim()).join(" to ");
+            const spokenDegs = degRaw.split("-").map(d => d.trim()).join(", ");
             parts.push(`In scale degrees, the cell is ${spokenDegs}.`);
         }
         if (solfegeRaw) {
-            parts.push(`In movable-do solfège, this corresponds to ${solfegeRaw.replace(/-/g, " ")}.`);
+            const spokenSolf = solfegeRaw.split("-").map(s => s.trim()).join(", ");
+            parts.push(`In movable do solfège, this corresponds to ${spokenSolf}.`);
         }
         const keyDisplay = currentKey.label.replace(" (Original)", "");
         if (ascRaw) {
@@ -6263,14 +6321,13 @@
         } else if (/^How to Use This Book$/i.test(t)) {
             howToH2 = h2;
             h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
-                } else if (/^About the Author$/i.test(t)) {
+        } else if (/^About the Author$/i.test(t)) {
             authorH2 = h2;
             h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
         }
     });
 
-    // Chunk vii: Back Cover narration placed TOP-CENTER right above back cover image
-    const backCoverText = "Back Cover Synopsis: Volume 1 of the Melodic Sequences series features over 100 melodic sequences using the C Major scale and is written in standard musical notation with treble and bass clefs. The sequences are grouped by the melodic intervals used in their construction, and these intervals appear before each sequence. The solfège syllable and scale degree number corresponding to each note are indicated as well. Sequences with chromatic approach notes to chord tones of diatonic chords are also presented. The book concludes with a section on chromatic enclosures. Although all melodic sequences are not covered here, the focus rests on the two-, three-, and four-note groupings that fit nicely within the diatonic chords in the scale. About the Author: Joseph Hardy has a bachelor's degree in philosophy. He applies philosophical and mathematical methods to music in order to obtain practical results for musicians. He has been playing the keyboard and other instruments by ear for more than 20 years.";
+    const backCoverText = "Volume 1 of the Melodic Sequences series features over 100 melodic sequences using the C Major scale and is written in standard musical notation with treble and bass clefs. The sequences are grouped by the melodic intervals used in their construction, and these intervals appear before each sequence. The solfège syllable and scale degree number corresponding to each note are indicated as well. Sequences with chromatic approach notes to chord tones of diatonic chords are also presented. The book concludes with a section on chromatic enclosures. Although all melodic sequences are not covered here, the focus rests on the two-note, three-note, and four-note groupings that fit nicely within the diatonic chords in the scale. About the Author: Joseph Hardy has a bachelor's degree in philosophy. He applies philosophical and mathematical methods to music in order to obtain practical results for musicians. He has been playing the keyboard and other instruments by ear for more than 20 years.";
     const backCoverImg = document.querySelector('img[src*="backcover"], img[alt*="Back Cover"]');
     if (backCoverImg) {
         const backWrap = document.createElement("div");
@@ -6281,7 +6338,6 @@
         backParent.insertAdjacentElement("beforebegin", backWrap);
     }
 
-    // Top Control Bar: placed directly after Front Cover image and before Title
     if (allSectionDetails.length) {
         const ctrlBar = document.createElement("div");
         ctrlBar.className = "data-saver-bar";
@@ -6311,7 +6367,7 @@
 
         const fullBookBtn = document.createElement("button");
         fullBookBtn.type = "button"; fullBookBtn.className = "web-audio-btn";
-        fullBookBtn.dataset.defaultLabel = "🔊 Read Full Book";
+        fullBookBtn.dataset.defaultLabel = "🔊 Read Full Sample";
         fullBookBtn.textContent = fullBookBtn.dataset.defaultLabel;
         fullBookBtn.addEventListener("click", () => {
             const bookParts = [
@@ -6356,7 +6412,6 @@
             allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
         }
     }
-
     function openTargetSection() {
         const hash = window.location.hash;
         if (!hash) return;
@@ -6369,7 +6424,8 @@
     openTargetSection();
 
     document.querySelectorAll(".exercise").forEach((exEl) => {
-        const exId = exEl.id;
+        if (!exEl.querySelector(".notation-img")) return;
+        const ascMidis = JSON.parse(exEl.dataset.ascMidi || "[]"), descMidis = JSON.parse(exEl.dataset.descMidi || "[]"), exId = exEl.id;
         let ascLi = null, descLi = null;
         exEl.querySelectorAll("li").forEach((li) => {
             const strong = li.querySelector("strong");
@@ -6377,11 +6433,16 @@
             if (strong.textContent.includes("Full Ascending Sequence (C Major Notes)")) ascLi = li;
             if (strong.textContent.includes("Descending Mirror Sequence (C Major Notes)")) descLi = li;
         });
-        if (ascLi) {
-            const ascLabel = ascLi.querySelector("strong"), ascTextNode = ascLabel.nextSibling, ascOriginal = ascTextNode ? ascTextNode.nodeValue.trim() : "";
-            const descLabel = descLi ? descLi.querySelector("strong") : null, descTextNode = descLabel ? descLabel.nextSibling : null, descOriginal = descTextNode ? descTextNode.nodeValue.trim() : "";
-            if (ascTextNode) noteTargets.push({ labelEl: ascLabel, textNode: ascTextNode, originalText: ascOriginal, descLabelEl: descLabel, descTextNode: descTextNode, descOriginalText: descOriginal });
-        }
+        if (!ascLi) return;
+        const ascLabel = ascLi.querySelector("strong"), ascTextNode = ascLabel.nextSibling, ascOriginal = ascTextNode ? ascTextNode.nodeValue.trim() : "";
+        const descLabel = descLi ? descLi.querySelector("strong") : null, descTextNode = descLabel ? descLabel.nextSibling : null, descOriginal = descTextNode ? descTextNode.nodeValue.trim() : "";
+        if (ascTextNode) noteTargets.push({ labelEl: ascLabel, textNode: ascTextNode, originalText: ascOriginal, descLabelEl: descLabel, descTextNode: descTextNode, descOriginalText: descOriginal });
+
+        const bar = exEl.querySelector(".web-audio-bar") || document.createElement("div");
+        bar.className = "web-audio-bar";
+        const badge = document.createElement("span"); badge.className = "web-audio-badge"; badge.textContent = "Interactive Preview";
+        const playAscBtn = document.createElement("button"); playAscBtn.type = "button"; playAscBtn.className = "web-audio-btn"; playAscBtn.dataset.defaultLabel = "▶ Play Ascending"; playAscBtn.textContent = playAscBtn.dataset.defaultLabel;
+        const playDescBtn = document.createElement("button"); playDescBtn.type = "button"; playDescBtn.className = "web-audio-btn"; playDescBtn.dataset.defaultLabel = "▶ Play Mirror"; playDescBtn.textContent = playDescBtn.dataset.defaultLabel;
 
         const readExBtn = document.createElement("button");
         readExBtn.type = "button";
@@ -6390,43 +6451,26 @@
         readExBtn.textContent = readExBtn.dataset.defaultLabel;
         readExBtn.addEventListener("click", () => speakText(buildExerciseNarration(exEl), readExBtn));
 
-        const hasNotation = !!exEl.querySelector(".notation-img");
-        const bar = exEl.querySelector(".web-audio-bar") || document.createElement("div");
-        bar.className = "web-audio-bar";
+        const keyLabel = document.createElement("label"); keyLabel.className = "web-audio-label"; keyLabel.textContent = "Key: ";
+        const keySelect = document.createElement("select"); keySelect.className = "web-audio-select";
+        KEYS.forEach((k) => { const opt = document.createElement("option"); opt.value = k.param; opt.textContent = k.label; keySelect.appendChild(opt); });
+        keySelect.value = currentKey.param; allSelects.push(keySelect); keyLabel.appendChild(keySelect);
 
-        if (hasNotation) {
-            const ascMidis = JSON.parse(exEl.dataset.ascMidi || "[]"), descMidis = JSON.parse(exEl.dataset.descMidi || "[]");
-            const badge = document.createElement("span"); badge.className = "web-audio-badge"; badge.textContent = "Interactive Preview";
-            const playAscBtn = document.createElement("button"); playAscBtn.type = "button"; playAscBtn.className = "web-audio-btn"; playAscBtn.dataset.defaultLabel = "▶ Play Ascending"; playAscBtn.textContent = playAscBtn.dataset.defaultLabel;
-            const playDescBtn = document.createElement("button"); playDescBtn.type = "button"; playDescBtn.className = "web-audio-btn"; playDescBtn.dataset.defaultLabel = "▶ Play Mirror"; playDescBtn.textContent = playDescBtn.dataset.defaultLabel;
-            const keyLabel = document.createElement("label"); keyLabel.className = "web-audio-label"; keyLabel.textContent = "Key: ";
-            const keySelect = document.createElement("select"); keySelect.className = "web-audio-select";
-            KEYS.forEach((k) => { const opt = document.createElement("option"); opt.value = k.param; opt.textContent = k.label; keySelect.appendChild(opt); });
-            keySelect.value = currentKey.param; allSelects.push(keySelect); keyLabel.appendChild(keySelect);
-
-            const tempoLabel = document.createElement("label"); tempoLabel.className = "web-audio-label";
-            const tempoText = document.createElement("span"); tempoText.textContent = "Tempo: 120 BPM";
-            const tempoInput = document.createElement("input"); tempoInput.type = "range"; tempoInput.className = "web-audio-tempo"; tempoInput.min = "60"; tempoInput.max = "200"; tempoInput.value = "120";
-            tempoInput.addEventListener("input", () => { tempoText.textContent = `Tempo: ${tempoInput.value} BPM`; });
-            tempoLabel.appendChild(tempoText); tempoLabel.appendChild(tempoInput);
-
-            playAscBtn.addEventListener("click", () => playSequence(ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playAscBtn));
-            playDescBtn.addEventListener("click", () => playSequence(descMidis.length ? descMidis : ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playDescBtn));
-            keySelect.addEventListener("change", () => { applyGlobalKey(KEYS.find(k => k.param === keySelect.value) || DEFAULT_KEY, true); });
-
-            bar.appendChild(badge);
-            bar.appendChild(playAscBtn);
-            if (descLi) bar.appendChild(playDescBtn);
-            bar.appendChild(readExBtn);
-            bar.appendChild(keyLabel);
-            bar.appendChild(tempoLabel);
-        } else {
-            bar.appendChild(readExBtn);
-        }
+        const tempoLabel = document.createElement("label"); tempoLabel.className = "web-audio-label";
+        const tempoText = document.createElement("span"); tempoText.textContent = "Tempo: 120 BPM";
+        const tempoInput = document.createElement("input"); tempoInput.type = "range"; tempoInput.className = "web-audio-tempo"; tempoInput.min = "60"; tempoInput.max = "200"; tempoInput.value = "120";
+        tempoInput.addEventListener("input", () => { tempoText.textContent = `Tempo: ${tempoInput.value} BPM`; });
+        tempoLabel.appendChild(tempoText); tempoLabel.appendChild(tempoInput);
 
         const anchorLink = document.createElement("a"); anchorLink.className = "web-anchor-link"; anchorLink.href = `#${exId}`; anchorLink.title = "Direct link to this exercise"; anchorLink.textContent = "Exercise " + exId.replace("ex-", "");
-        bar.appendChild(anchorLink);
+        playAscBtn.addEventListener("click", () => playSequence(ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playAscBtn));
+        playDescBtn.addEventListener("click", () => playSequence(descMidis.length ? descMidis : ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playDescBtn));
+        keySelect.addEventListener("change", () => { applyGlobalKey(KEYS.find(k => k.param === keySelect.value) || DEFAULT_KEY, true); });
 
+        bar.appendChild(badge); bar.appendChild(playAscBtn);
+        if (descOriginal) bar.appendChild(playDescBtn);
+        bar.appendChild(readExBtn);
+        bar.appendChild(keyLabel); bar.appendChild(tempoLabel); bar.appendChild(anchorLink);
         if (!bar.parentNode) {
             const descPara = exEl.querySelector(".exercise-desc");
             if (descPara) descPara.insertAdjacentElement("afterend", bar);
