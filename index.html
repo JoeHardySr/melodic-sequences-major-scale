@@ -18,26 +18,26 @@
   "bookEdition": "Complete Sheet Music Edition (Treble & Bass Clefs)",
   "copyrightYear": "2018",
   "datePublished": "2018-12-25",
-  "dateModified": "2026-12-08",
+  "dateModified": "2026-12-09",
   "inLanguage": "en",
   "isbn": "9798148263029",
   "url": "https://joehardysr.github.io/melodic-sequences-major-scale/",
   "workExample": [
     {
       "@type": "Book",
-      "bookFormat": "https://schema.org",
+      "bookFormat": "https://schema.org/Hardcover",
       "isbn": "9798148263029",
       "url": "https://www.amazon.com/dp/B0HTP65WQZ/"
     },
     {
       "@type": "Book",
-      "bookFormat": "https://schema.org",
+      "bookFormat": "https://schema.org/Paperback",
       "isbn": "9781790579990",
       "url": "https://www.amazon.com/dp/1790579996/"
     },
     {
       "@type": "Book",
-      "bookFormat": "https://schema.org",
+      "bookFormat": "https://schema.org/EBook",
       "identifier": "B07PX1L86S",
       "url": "https://www.amazon.com/dp/B07PX1L86S"
     }
@@ -5997,7 +5997,7 @@
         allSectionDetails.push(details);
     });
 
-    // Data-Saver & Section Controls bar right above Section 1
+    // Data-Saver, Read Aloud & Language Controls bar right after the Front Cover
     if (allSectionDetails.length) {
         const ctrlBar = document.createElement("div");
         ctrlBar.className = "data-saver-bar";
@@ -6024,7 +6024,7 @@
             document.body.classList.toggle("low-data-mode");
             syncDataLabel();
         });
-        // Read Aloud (Web Speech API)
+        // Read Aloud (Web Speech API) - includes Front Matter (Dedication, Intro) + Open Sections
         const readBtn = document.createElement("button");
         readBtn.type = "button"; readBtn.className = "web-audio-btn";
         readBtn.textContent = "🔊 Read Page Aloud";
@@ -6041,10 +6041,15 @@
                 return;
             }
             if (isReading) { stopReading(); return; }
-            const openSections = allSectionDetails.filter(d => d.open);
-            const scope = openSections.length ? openSections : [document.body];
             const parts = [];
-            scope.forEach(sec => {
+            let node = ctrlBar.nextElementSibling;
+            while (node && node !== allSectionDetails[0]) {
+                const txt = node.textContent.replace(/\s+/g, " ").trim();
+                if (txt) parts.push(txt);
+                node = node.nextElementSibling;
+            }
+            const openSections = allSectionDetails.filter(d => d.open);
+            openSections.forEach(sec => {
                 sec.querySelectorAll("h2, .section-subtitle, h3, .exercise-desc").forEach(el => {
                     const txt = el.textContent.trim();
                     if (txt) parts.push(txt);
@@ -6075,10 +6080,20 @@
         gtScript.async = true;
         document.body.appendChild(gtScript);
 
-        ctrlBar.appendChild(expandBtn);
-        ctrlBar.appendChild(dataBtn);
         ctrlBar.appendChild(readBtn);
+        ctrlBar.appendChild(dataBtn);
+        ctrlBar.appendChild(expandBtn);
         ctrlBar.appendChild(translateWrap);
+
+        const topMount = document.getElementById("top-reader-controls");
+        if (topMount) {
+            topMount.replaceWith(ctrlBar);
+        } else {
+            const firstCover = document.querySelector(".cover-container");
+            if (firstCover) firstCover.insertAdjacentElement("afterend", ctrlBar);
+            else allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
+        }
+    }
         allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
     }
 
