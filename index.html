@@ -5886,33 +5886,30 @@
 (function () {
     "use strict";
     const KEYS = [
-        { label: "Cb Major", param: "Cb", tonicMidi: 71, useFlats: true },
-        { label: "B Major", param: "B", tonicMidi: 71, useFlats: false },
-        { label: "Bb Major", param: "Bb", tonicMidi: 70, useFlats: true },
-        { label: "A Major", param: "A", tonicMidi: 69, useFlats: false },
-        { label: "Ab Major", param: "Ab", tonicMidi: 68, useFlats: true },
-        { label: "G Major", param: "G", tonicMidi: 67, useFlats: false },
-        { label: "Gb Major", param: "Gb", tonicMidi: 66, useFlats: true },
-        { label: "F# Major", param: "Fs", tonicMidi: 66, useFlats: false },
-        { label: "F Major", param: "F", tonicMidi: 65, useFlats: true },
-        { label: "E Major", param: "E", tonicMidi: 64, useFlats: false },
-        { label: "Eb Major", param: "Eb", tonicMidi: 63, useFlats: true },
-        { label: "D Major", param: "D", tonicMidi: 62, useFlats: false },
-        { label: "Db Major", param: "Db", tonicMidi: 61, useFlats: true },
-        { label: "C# Major", param: "Cs", tonicMidi: 61, useFlats: false },
-        { label: "C Major (Original)", param: "C", tonicMidi: 60, useFlats: false }
+        { label: "Cb Major", param: "Cb", tonicMidi: 71, tonicLetter: 0, tonicAcc: -1, useFlats: true },
+        { label: "B Major", param: "B", tonicMidi: 71, tonicLetter: 6, tonicAcc: 0, useFlats: false },
+        { label: "Bb Major", param: "Bb", tonicMidi: 70, tonicLetter: 6, tonicAcc: -1, useFlats: true },
+        { label: "A Major", param: "A", tonicMidi: 69, tonicLetter: 5, tonicAcc: 0, useFlats: false },
+        { label: "Ab Major", param: "Ab", tonicMidi: 68, tonicLetter: 5, tonicAcc: -1, useFlats: true },
+        { label: "G Major", param: "G", tonicMidi: 67, tonicLetter: 4, tonicAcc: 0, useFlats: false },
+        { label: "Gb Major", param: "Gb", tonicMidi: 66, tonicLetter: 4, tonicAcc: -1, useFlats: true },
+        { label: "F# Major", param: "Fs", tonicMidi: 66, tonicLetter: 3, tonicAcc: 1, useFlats: false },
+        { label: "F Major", param: "F", tonicMidi: 65, tonicLetter: 3, tonicAcc: 0, useFlats: true },
+        { label: "E Major", param: "E", tonicMidi: 64, tonicLetter: 2, tonicAcc: 0, useFlats: false },
+        { label: "Eb Major", param: "Eb", tonicMidi: 63, tonicLetter: 2, tonicAcc: -1, useFlats: true },
+        { label: "D Major", param: "D", tonicMidi: 62, tonicLetter: 1, tonicAcc: 0, useFlats: false },
+        { label: "Db Major", param: "Db", tonicMidi: 61, tonicLetter: 1, tonicAcc: -1, useFlats: true },
+        { label: "C# Major", param: "Cs", tonicMidi: 61, tonicLetter: 0, tonicAcc: 1, useFlats: false },
+        { label: "C Major (Original)", param: "C", tonicMidi: 60, tonicLetter: 0, tonicAcc: 0, useFlats: false }
     ];
     const DEFAULT_KEY = KEYS.find(k => k.param === "C");
-    const NOTE_TO_PC = { "C": 0, "B#": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "Fb": 4, "F": 5, "E#": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11 };
-    const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    const FLAT_NAMES  = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
-    let audioCtx = null, activeTimers = [], activeBtn = null;
+    const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+    const NATURAL_PC = new Array(0, 2, 4, 5, 7, 9, 11);
+    const MAJOR_OFFSETS = new Array(0, 2, 4, 5, 7, 9, 11);
 
-    function stopPlayback() {
-        activeTimers.forEach(clearTimeout);
-        activeTimers = [];
-        if (activeBtn) { activeBtn.classList.remove("is-playing"); activeBtn.textContent = activeBtn.dataset.defaultLabel; activeBtn = null; }
-    }
+    let audioCtx = null;
+
+    // Polyphonic music synthesizer (allows simultaneous ascending + mirror layering)
     function playTone(freq, startTime, durationSec) {
         const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
         osc.type = "triangle"; osc.frequency.setValueAtTime(freq, startTime);
@@ -5922,24 +5919,147 @@
         osc.connect(gain); gain.connect(audioCtx.destination);
         osc.start(startTime); osc.stop(startTime + durationSec);
     }
-    function transposeText(rawText, keyObj) {
-        if (keyObj.tonicMidi === 60) return rawText;
-        const scaleNames = keyObj.useFlats ? FLAT_NAMES : SHARP_NAMES;
-        return rawText.replace(/\b([A-G](?:#|b)?)\b/g, (match) => {
-            const pc = NOTE_TO_PC[match];
-            return pc === undefined ? match : scaleNames[(pc + (keyObj.tonicMidi - 60) + 12) % 12];
-        });
-    }
     function playSequence(baseMidis, semitoneShift, bpm, btn) {
-        stopPlayback();
+        if (btn._timers && btn._timers.length) {
+            btn._timers.forEach(clearTimeout);
+            btn._timers = [];
+            btn.classList.remove("is-playing");
+            btn.textContent = btn.dataset.defaultLabel;
+            return;
+        }
         if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; audioCtx = new Ctx(); }
         if (audioCtx.state === "suspended") audioCtx.resume();
         const midis = (baseMidis || []).map(m => m + (semitoneShift - 60));
         if (!midis.length) return;
         const stepSec = 60 / bpm / 2, now = audioCtx.currentTime + 0.04;
-        btn.classList.add("is-playing"); btn.textContent = "■ Stop"; activeBtn = btn;
+        btn.classList.add("is-playing"); btn.textContent = "■ Stop";
+        btn._timers = [];
         midis.forEach((midi, i) => playTone(440 * Math.pow(2, (midi - 69) / 12), now + i * stepSec, stepSec * 0.95));
-        activeTimers.push(setTimeout(stopPlayback, (midis.length * stepSec + 0.1) * 1000));
+        btn._timers.push(setTimeout(() => {
+            btn._timers = [];
+            btn.classList.remove("is-playing");
+            btn.textContent = btn.dataset.defaultLabel;
+        }, (midis.length * stepSec + 0.1) * 1000));
+    }
+
+    // Strict letter-preserving enharmonic transposition (keeps Eb vs D#, Cb vs B distinct)
+    function transposeNoteStrict(token, keyObj) {
+        if (keyObj.tonicMidi === 60) return token;
+        const m = token.match(/^([A-G])(bb|##|b|#)?$/);
+        if (!m) return token;
+        const origLetterIdx = LETTERS.indexOf(m[1]);
+        const origAccStr = m[2] || "";
+        const origAcc = origAccStr === "#" ? 1 : origAccStr === "##" ? 2 : origAccStr === "b" ? -1 : origAccStr === "bb" ? -2 : 0;
+        const origPc = (NATURAL_PC[origLetterIdx] + origAcc + 12) % 12;
+        const targetPc = (origPc + (keyObj.tonicMidi - 60) + 12) % 12;
+        const targetLetterIdx = (origLetterIdx + keyObj.tonicLetter) % 7;
+        const naturalTargetPc = NATURAL_PC[targetLetterIdx];
+        let diff = (targetPc - naturalTargetPc + 12) % 12;
+        if (diff > 6) diff -= 12;
+        const accSuffix = diff === 1 ? "#" : diff === 2 ? "##" : diff === -1 ? "b" : diff === -2 ? "bb" : "";
+        return LETTERS[targetLetterIdx] + accSuffix;
+    }
+
+    function transposeText(rawText, keyObj) {
+        if (keyObj.tonicMidi === 60) return rawText;
+        return rawText.replace(/\b([A-G](?:bb|##|b|#)?)\b/g, (match) => transposeNoteStrict(match, keyObj));
+    }
+
+    // Convert spoken note names & musical terms so TTS pronounces Cb, D#, Eb, bb7 naturally
+    function formatNotesForSpeech(notesStr) {
+        return notesStr
+            .replace(/\b([A-G])bb\b/g, "$1 double-flat")
+            .replace(/\b([A-G])##\b/g, "$1 double-sharp")
+            .replace(/\b([A-G])b\b/g, "$1 flat")
+            .replace(/\b([A-G])#\b/g, "$1 sharp")
+            .replace(/-/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    const DEG_WORDS = { 1: "root", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh" };
+    function parseDegToken(tok) {
+        const m = tok.trim().match(/^(bb|##|b|#)?([1-7])$/);
+        if (!m) return null;
+        const accStr = m[1] || "";
+        const deg = parseInt(m[2], 10);
+        const acc = accStr === "#" ? 1 : accStr === "##" ? 2 : accStr === "b" ? -1 : accStr === "bb" ? -2 : 0;
+        const semi = (MAJOR_OFFSETS[deg - 1] + acc + 12) % 12;
+        return { raw: tok.trim(), acc, deg, semi };
+    }
+
+    // Natural, music-theory-accurate narration for Sections 15–20 chromatic formulas
+    function explainChromaticFormula(formulaCell) {
+        const tokens = formulaCell.split("-").map(parseDegToken).filter(Boolean);
+        if (!tokens.length) return "";
+        const clauses = [];
+        let i = 0;
+        while (i < tokens.length) {
+            const cur = tokens[i];
+            if (i === 0 && cur.acc === 0) {
+                clauses.push(cur.deg === 1 ? "This sequence begins on the root" : `This sequence begins on the ${DEG_WORDS[cur.deg]}`);
+                i++;
+                continue;
+            }
+            // Two-note chromatic enclosure (below-then-above or above-then-below)
+            if (i + 1 < tokens.length && tokens[i].acc !== 0 && tokens[i + 1].acc !== 0) {
+                const n1 = tokens[i], n2 = tokens[i + 1];
+                // When enclosure ends the cell (e.g. 1-#1-b3 or 1-b3-#1), it resolves to the second (start of next cell)
+                const nextT = tokens[i + 2] || { deg: 2, acc: 0, semi: 2, implicitNextCell: true };
+                const d1 = (n1.semi - nextT.semi + 12) % 12;
+                const d2 = (n2.semi - nextT.semi + 12) % 12;
+                const dir1 = d1 >= 6 ? "below" : "above";
+                const dir2 = d2 >= 6 ? "below" : "above";
+                if (nextT.implicitNextCell) {
+                    clauses.push(`followed by a chromatic enclosure approaching the second, which is the beginning of the next cell, from ${dir1} and then from ${dir2}, resolving to it`);
+                } else {
+                    clauses.push(`followed by a chromatic enclosure approaching the ${DEG_WORDS[nextT.deg]} from ${dir1} and then from ${dir2}, resolving to the ${DEG_WORDS[nextT.deg]}`);
+                }
+                i += nextT.implicitNextCell ? 2 : 3;
+                continue;
+            }
+            // Single chromatic approach note
+            if (cur.acc !== 0) {
+                const nextT = tokens[i + 1] || { deg: 2, acc: 0, semi: 2, implicitNextCell: true };
+                const diff = (cur.semi - nextT.semi + 12) % 12;
+                const dir = diff >= 6 ? "below" : "above";
+                if (nextT.implicitNextCell) {
+                    clauses.push(`followed by a chromatic approach note to the second, which is the beginning of the next cell, from ${dir}, resolving to it`);
+                } else {
+                    clauses.push(`followed by a chromatic approach note to the ${DEG_WORDS[nextT.deg]} from ${dir}, resolving to the ${DEG_WORDS[nextT.deg]}`);
+                }
+                i += nextT.implicitNextCell ? 1 : 2;
+                continue;
+            }
+            // Standard diatonic chord tone step
+            if (cur.deg === 1 && i === tokens.length - 1) {
+                clauses.push("returning to the root");
+            } else {
+                clauses.push(`moving to the ${DEG_WORDS[cur.deg]}`);
+            }
+            i++;
+        }
+        return clauses.join(", ") + ".";
+    }
+
+    function explainFormulaNaturally(formulaLineText, isChromaticSection) {
+        const clean = formulaLineText.replace(/^Formula\s*&?\s*Interval Vector:\s*/i, "").trim();
+        const vecMatch = clean.match(/\[([^\]]+)\]/);
+        const formulaPart = clean.replace(/\[[^\]]+\]/, "").trim();
+        if (isChromaticSection) {
+            return explainChromaticFormula(formulaPart);
+        }
+        const spokenFormula = formulaPart.split("-").map(d => d.trim()).join(" to ");
+        let vecSentence = "";
+        if (vecMatch) {
+            const steps = vecMatch[1].split("-").map(s => {
+                const m = s.trim().match(/^(\d+)([UD])?$/);
+                if (!m) return s.trim();
+                const dirWord = m[2] === "U" ? "up" : m[2] === "D" ? "down" : "";
+                return `${m[1]} ${dirWord}`.trim();
+            });
+            vecSentence = `, with an interval vector of ${steps.join(", then ")}`;
+                    return `Its interval formula is ${spokenFormula}${vecSentence}.`;
     }
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -5966,7 +6086,93 @@
         }
     }
 
-    // Wrap each section in a collapsible <details> (Section 1 open by default to save bandwidth)
+    let isReading = false, activeReadBtn = null;
+    function stopReading() {
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        isReading = false;
+        if (activeReadBtn) {
+            activeReadBtn.classList.remove("is-playing");
+            activeReadBtn.textContent = activeReadBtn.dataset.defaultLabel;
+            activeReadBtn = null;
+        }
+    }
+    function speakText(text, btn) {
+        if (!("speechSynthesis" in window)) {
+            alert("Read Aloud is not supported in this browser.");
+            return;
+        }
+        if (isReading && activeReadBtn === btn) {
+            stopReading();
+            return;
+        }
+        stopReading();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = document.documentElement.lang || "en-US";
+        utterance.onend = stopReading;
+        utterance.onerror = stopReading;
+        isReading = true;
+        activeReadBtn = btn;
+        btn.classList.add("is-playing");
+        btn.textContent = "■ Stop";
+        window.speechSynthesis.speak(utterance);
+    }
+    window.addEventListener("beforeunload", stopReading);
+
+    function createInlineReadBtn(label, getTextFn) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "web-audio-btn";
+        btn.style.marginLeft = "8px";
+        btn.style.verticalAlign = "middle";
+        btn.dataset.defaultLabel = label;
+        btn.textContent = label;
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            speakText(getTextFn(), btn);
+        });
+        return btn;
+    }
+
+    function buildExerciseNarration(exEl) {
+        const desc = exEl.querySelector(".exercise-desc")?.textContent.replace(/\s+/g, " ").trim() || "";
+        const parentSec = exEl.closest("details.sec-details");
+        const secTitle = parentSec?.querySelector("h2")?.textContent.trim() || "";
+        const secNumMatch = secTitle.match(/Section (\d+)/);
+        const isChromatic = secNumMatch ? Number(secNumMatch[1]) >= 15 : false;
+
+        let formulaRaw = "", degRaw = "", solfegeRaw = "", ascRaw = "", descRaw = "";
+        exEl.querySelectorAll("li").forEach(li => {
+            const strong = li.querySelector("strong");
+            if (!strong) return;
+            const lbl = strong.textContent.trim();
+            const val = li.textContent.replace(lbl, "").trim();
+            if (lbl.startsWith("Formula")) formulaRaw = val;
+            else if (lbl.startsWith("Scale Degrees")) degRaw = val;
+            else if (lbl.startsWith("Solf")) solfegeRaw = val;
+            else if (lbl.startsWith("Full Ascending Sequence")) ascRaw = val;
+            else if (lbl.startsWith("Descending Mirror Sequence")) descRaw = val;
+        });
+
+        const parts = [desc];
+        if (formulaRaw) parts.push(explainFormulaNaturally(formulaRaw, isChromatic));
+        if (degRaw) {
+            const spokenDegs = degRaw.split("-").map(d => d.trim()).join(" to ");
+            parts.push(`In scale degrees, the cell is ${spokenDegs}.`);
+        }
+        if (solfegeRaw) {
+            parts.push(`In movable-do solfège, this corresponds to ${solfegeRaw.replace(/-/g, " ")}.`);
+        }
+        const keyDisplay = currentKey.label.replace(" (Original)", "");
+        if (ascRaw) {
+            parts.push(`In ${keyDisplay}, the full ascending sequence is ${formatNotesForSpeech(ascRaw)}.`);
+        }
+        if (descRaw) {
+            parts.push(`Its descending mirror sequence is ${formatNotesForSpeech(descRaw)}.`);
+        }
+        return parts.filter(Boolean).join(" ");
+    }
+
     const sectionHeadings = Array.from(document.querySelectorAll("h2")).filter(h => /^Section \d+$/.test(h.textContent.trim()));
     const allSectionDetails = [];
     sectionHeadings.forEach((h2, idx) => {
@@ -5976,6 +6182,17 @@
         const summary = document.createElement("summary");
         summary.className = "sec-summary";
         const sub = h2.nextElementSibling && h2.nextElementSibling.classList.contains("section-subtitle") ? h2.nextElementSibling : null;
+
+        const secReadBtn = createInlineReadBtn("🔊 Read Section", () => {
+            const secParts = [h2.textContent.replace(/🔊.*$/, "").trim()];
+            if (sub) secParts.push(sub.textContent.trim());
+            details.querySelectorAll(".exercise").forEach(ex => {
+                secParts.push(buildExerciseNarration(ex));
+            });
+            return secParts.join(". ");
+        });
+        h2.appendChild(secReadBtn);
+
         const hint = document.createElement("span");
         hint.className = "sec-toggle-hint";
         hint.textContent = details.open ? "▼ Hide Section Exercises" : "▶ Show Section Exercises (Saves Data Until Opened)";
@@ -5989,7 +6206,7 @@
         details.appendChild(summary);
         while (details.nextSibling) {
             const next = details.nextSibling;
-            if (next.nodeType === 1 && (next.tagName === "H2" || next.classList.contains("cover-container"))) {
+            if (next.nodeType === 1 && (next.tagName === "H2" || next.classList.contains("cover-container") || next.querySelector?.('img[src*="backcover"]'))) {
                 break;
             }
             details.appendChild(next);
@@ -5997,155 +6214,89 @@
         allSectionDetails.push(details);
     });
 
-    // Data-Saver, Read Aloud & Language Controls bar right after the Front Cover
-    if (allSectionDetails.length) {
-        const ctrlBar = document.createElement("div");
-        ctrlBar.className = "data-saver-bar";
-        const expandBtn = document.createElement("button");
-        expandBtn.type = "button"; expandBtn.className = "web-audio-btn";
-        expandBtn.textContent = "Expand All 20 Sections";
-        let allOpen = false;
-        expandBtn.addEventListener("click", () => {
-            allOpen = !allOpen;
-            allSectionDetails.forEach(d => { d.open = allOpen; });
-            expandBtn.textContent = allOpen ? "Collapse Sections 2–20" : "Expand All 20 Sections";
-        });
-        const dataBtn = document.createElement("button");
-        dataBtn.type = "button"; dataBtn.className = "web-audio-btn";
-        const saveDataAuto = navigator.connection && navigator.connection.saveData;
-        if (saveDataAuto) document.body.classList.add("low-data-mode");
-        const syncDataLabel = () => {
-            dataBtn.textContent = document.body.classList.contains("low-data-mode")
-                ? "Data-Saver: ON (Audio Only — Tap to Show Sheet Music)"
-                : "Data-Saver: OFF (Tap for Audio-Only Low Data)";
-        };
-        syncDataLabel();
-        dataBtn.addEventListener("click", () => {
-            document.body.classList.toggle("low-data-mode");
-            syncDataLabel();
-        });
-        // Read Aloud (Web Speech API) - includes Front Matter (Dedication, Intro) + Open Sections
-        const readBtn = document.createElement("button");
-        readBtn.type = "button"; readBtn.className = "web-audio-btn";
-        readBtn.textContent = "🔊 Read Page Aloud";
-        let isReading = false;
-        const stopReading = () => {
-            if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-            isReading = false;
-            readBtn.classList.remove("is-playing");
-            readBtn.textContent = "🔊 Read Page Aloud";
-        };
-        readBtn.addEventListener("click", () => {
-            if (!("speechSynthesis" in window)) {
-                alert("Read Aloud is not supported in this browser.");
-                return;
-            }
-            if (isReading) { stopReading(); return; }
-            const parts = [];
-            let node = ctrlBar.nextElementSibling;
-            while (node && node !== allSectionDetails[0]) {
-                const txt = node.textContent.replace(/\s+/g, " ").trim();
-                if (txt) parts.push(txt);
-                node = node.nextElementSibling;
-            }
-            const openSections = allSectionDetails.filter(d => d.open);
-            openSections.forEach(sec => {
-                sec.querySelectorAll("h2, .section-subtitle, h3, .exercise-desc").forEach(el => {
-                    const txt = el.textContent.trim();
-                    if (txt) parts.push(txt);
-                });
-            });
-            const utterance = new SpeechSynthesisUtterance(parts.join(". "));
-            utterance.lang = document.documentElement.lang || "en-US";
-            utterance.onend = stopReading;
-            utterance.onerror = stopReading;
-            isReading = true;
-            readBtn.classList.add("is-playing");
-            readBtn.textContent = "■ Stop Reading";
-            window.speechSynthesis.speak(utterance);
-        });
-        window.addEventListener("beforeunload", stopReading);
+    const frontCoverImg = document.querySelector('img[src*="frontcover"], img[alt*="Front Cover"]');
+    const mainTitle = document.querySelector("h1.title, h1");
 
-        // Google Translate Language Switcher
-        const translateWrap = document.createElement("div");
-        translateWrap.id = "google_translate_element";
-        window.googleTranslateElementInit = function () {
-            new window.google.translate.TranslateElement({
-                pageLanguage: "en",
-                autoDisplay: false
-            }, "google_translate_element");
-        };
-        const gtScript = document.createElement("script");
-        gtScript.src = "https://translate.google" + ".com/translate_a/element.js?cb=googleTranslateElementInit";
-        gtScript.async = true;
-        document.body.appendChild(gtScript);
-
-        ctrlBar.appendChild(readBtn);
-        ctrlBar.appendChild(dataBtn);
-        ctrlBar.appendChild(expandBtn);
-        ctrlBar.appendChild(translateWrap);
-
-        const topMount = document.getElementById("top-reader-controls");
-        if (topMount) {
-            topMount.replaceWith(ctrlBar);
-        } else {
-            const firstCover = document.querySelector(".cover-container");
-            if (firstCover) firstCover.insertAdjacentElement("afterend", ctrlBar);
-            else allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
+    const getChunkFrontMatter = () => {
+        if (!mainTitle) return "";
+        const parts = [];
+        let node = mainTitle;
+        while (node) {
+            if (node.tagName === "H2" && /Table of Contents/i.test(node.textContent)) break;
+            const txt = node.textContent.replace(/\s+/g, " ").trim();
+            if (txt && !txt.startsWith("🔊")) parts.push(txt);
+            node = node.nextElementSibling;
         }
+        return parts.join(". ");
+    };
+
+    const getHeadingSectionText = (headingEl) => {
+        if (!headingEl) return "";
+        const parts = [headingEl.textContent.replace(/🔊.*$/, "").trim()];
+        let node = headingEl.nextElementSibling;
+        while (node && node.tagName !== "H2" && !node.classList.contains("sec-details")) {
+            const txt = node.textContent.replace(/\s+/g, " ").trim();
+            if (txt) parts.push(txt);
+            node = node.nextElementSibling;
+        }
+        return parts.join(". ");
+    };
+
+    if (mainTitle) {
+        const frontBtnWrap = document.createElement("div");
+        frontBtnWrap.style.textAlign = "center";
+        frontBtnWrap.style.margin = "10px 0 6px 0";
+        frontBtnWrap.appendChild(createInlineReadBtn("🔊 Read Title, Copyright & Dedication", getChunkFrontMatter));
+        mainTitle.parentNode.insertBefore(frontBtnWrap, mainTitle);
     }
 
-    // Automatically open target section if user clicks a TOC link or #ex- anchor
-    function openTargetSection() {
-        const hash = window.location.hash;
-        if (!hash) return;
-        const target = document.querySelector(hash);
-        if (!target) return;
-        const parentDetails = target.closest("details.sec-details") || target.querySelector("details.sec-details");
-        if (parentDetails) parentDetails.open = true;
-    }
-    window.addEventListener("hashchange", openTargetSection);
-    openTargetSection();
+    let tocH2 = null, introH2 = null, howToH2 = null, authorH2 = null;
+    document.querySelectorAll("h2").forEach(h2 => {
+        const t = h2.textContent.trim();
+        if (/^Table of Contents$/i.test(t)) {
+            tocH2 = h2;
+            h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
+        } else if (/^Introduction$/i.test(t)) {
+            introH2 = h2;
+            h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
+        } else if (/^How to Use This Book$/i.test(t)) {
+            howToH2 = h2;
+            h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
+        } else if (/^About the Author$/i.test(t)) {
+            authorH2 = h2;
+            h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
+        }
+    });
 
-    document.querySelectorAll(".exercise").forEach((exEl) => {
-        if (!exEl.querySelector(".notation-img")) return;
-        const ascMidis = JSON.parse(exEl.dataset.ascMidi || "[]"), descMidis = JSON.parse(exEl.dataset.descMidi || "[]"), exId = exEl.id;
-        let ascLi = null, descLi = null;
-        exEl.querySelectorAll("li").forEach((li) => {
-            const strong = li.querySelector("strong");
-            if (!strong) return;
-            if (strong.textContent.includes("Full Ascending Sequence (C Major Notes)")) ascLi = li;
-            if (strong.textContent.includes("Descending Mirror Sequence (C Major Notes)")) descLi = li;
-        });
-        if (!ascLi) return;
-        const ascLabel = ascLi.querySelector("strong"), ascTextNode = ascLabel.nextSibling, ascOriginal = ascTextNode ? ascTextNode.nodeValue.trim() : "";
-        const descLabel = descLi ? descLi.querySelector("strong") : null, descTextNode = descLabel ? descLabel.nextSibling : null, descOriginal = descTextNode ? descTextNode.nodeValue.trim() : "";
-        if (ascTextNode) noteTargets.push({ labelEl: ascLabel, textNode: ascTextNode, originalText: ascOriginal, descLabelEl: descLabel, descTextNode: descTextNode, descOriginalText: descOriginal });
+        }
+            const keyLabel = document.createElement("label"); keyLabel.className = "web-audio-label"; keyLabel.textContent = "Key: ";
+            const keySelect = document.createElement("select"); keySelect.className = "web-audio-select";
+            KEYS.forEach((k) => { const opt = document.createElement("option"); opt.value = k.param; opt.textContent = k.label; keySelect.appendChild(opt); });
+            keySelect.value = currentKey.param; allSelects.push(keySelect); keyLabel.appendChild(keySelect);
 
-        const bar = exEl.querySelector(".web-audio-bar") || document.createElement("div");
-        bar.className = "web-audio-bar";
-        const badge = document.createElement("span"); badge.className = "web-audio-badge"; badge.textContent = "Interactive Preview";
-        const playAscBtn = document.createElement("button"); playAscBtn.type = "button"; playAscBtn.className = "web-audio-btn"; playAscBtn.dataset.defaultLabel = "▶ Play Ascending"; playAscBtn.textContent = playAscBtn.dataset.defaultLabel;
-        const playDescBtn = document.createElement("button"); playDescBtn.type = "button"; playDescBtn.className = "web-audio-btn"; playDescBtn.dataset.defaultLabel = "▶ Play Mirror"; playDescBtn.textContent = playDescBtn.dataset.defaultLabel;
-        const keyLabel = document.createElement("label"); keyLabel.className = "web-audio-label"; keyLabel.textContent = "Key: ";
-        const keySelect = document.createElement("select"); keySelect.className = "web-audio-select";
-        KEYS.forEach((k) => { const opt = document.createElement("option"); opt.value = k.param; opt.textContent = k.label; keySelect.appendChild(opt); });
-        keySelect.value = currentKey.param; allSelects.push(keySelect); keyLabel.appendChild(keySelect);
+            const tempoLabel = document.createElement("label"); tempoLabel.className = "web-audio-label";
+            const tempoText = document.createElement("span"); tempoText.textContent = "Tempo: 120 BPM";
+            const tempoInput = document.createElement("input"); tempoInput.type = "range"; tempoInput.className = "web-audio-tempo"; tempoInput.min = "60"; tempoInput.max = "200"; tempoInput.value = "120";
+            tempoInput.addEventListener("input", () => { tempoText.textContent = `Tempo: ${tempoInput.value} BPM`; });
+            tempoLabel.appendChild(tempoText); tempoLabel.appendChild(tempoInput);
 
-        const tempoLabel = document.createElement("label"); tempoLabel.className = "web-audio-label";
-        const tempoText = document.createElement("span"); tempoText.textContent = "Tempo: 120 BPM";
-        const tempoInput = document.createElement("input"); tempoInput.type = "range"; tempoInput.className = "web-audio-tempo"; tempoInput.min = "60"; tempoInput.max = "200"; tempoInput.value = "120";
-        tempoInput.addEventListener("input", () => { tempoText.textContent = `Tempo: ${tempoInput.value} BPM`; });
-        tempoLabel.appendChild(tempoText); tempoLabel.appendChild(tempoInput);
+            playAscBtn.addEventListener("click", () => playSequence(ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playAscBtn));
+            playDescBtn.addEventListener("click", () => playSequence(descMidis.length ? descMidis : ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playDescBtn));
+            keySelect.addEventListener("change", () => { applyGlobalKey(KEYS.find(k => k.param === keySelect.value) || DEFAULT_KEY, true); });
+
+            bar.appendChild(badge);
+            bar.appendChild(playAscBtn);
+            if (descLi) bar.appendChild(playDescBtn);
+            bar.appendChild(readExBtn);
+            bar.appendChild(keyLabel);
+            bar.appendChild(tempoLabel);
+        } else {
+            bar.appendChild(readExBtn);
+        }
 
         const anchorLink = document.createElement("a"); anchorLink.className = "web-anchor-link"; anchorLink.href = `#${exId}`; anchorLink.title = "Direct link to this exercise"; anchorLink.textContent = "Exercise " + exId.replace("ex-", "");
-        playAscBtn.addEventListener("click", () => activeBtn === playAscBtn ? stopPlayback() : playSequence(ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playAscBtn));
-        playDescBtn.addEventListener("click", () => activeBtn === playDescBtn ? stopPlayback() : playSequence(descMidis.length ? descMidis : ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playDescBtn));
-        keySelect.addEventListener("change", () => { stopPlayback(); applyGlobalKey(KEYS.find(k => k.param === keySelect.value) || DEFAULT_KEY, true); });
+        bar.appendChild(anchorLink);
 
-        bar.appendChild(badge); bar.appendChild(playAscBtn);
-        if (descOriginal) bar.appendChild(playDescBtn);
-        bar.appendChild(keyLabel); bar.appendChild(tempoLabel); bar.appendChild(anchorLink);
         if (!bar.parentNode) {
             const descPara = exEl.querySelector(".exercise-desc");
             if (descPara) descPara.insertAdjacentElement("afterend", bar);
