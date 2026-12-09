@@ -6056,45 +6056,6 @@
         }
         return clauses.join(", ") + ".";
     }
-
-    function explainFormulaNaturally(formulaLineText, isChromaticSection) {
-        const clean = formulaLineText.replace(/^Formula\s*&?\s*Interval Vector:\s*/i, "").trim();
-        const vecMatch = clean.match(/\[([^\]]+)\]/);
-        const formulaPart = clean.replace(/\[[^\]]+\]/, "").trim();
-        if (isChromaticSection) {
-                    const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`approaching the ${targetWord} from a chromatic ${dir1} followed by a chromatic from ${dir2}, then landing on the ${targetWord}`);
-                    i += 3;
-                }
-                continue;
-            }
-            // Single accidental = chromatic approach note
-            if (cur.acc !== 0) {
-                const isAtEndOfCell = (i + 1 >= tokens.length);
-                const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 1];
-                const diff = (cur.semi - targetT.semi + 12) % 12;
-                const dir = diff >= 6 ? "below" : "above";
-                if (isAtEndOfCell) {
-                    clauses.push(`chromatically approaching the first note of the next cell from ${dir}, then landing on the first note of the next cell`);
-                    i += 1;
-                } else {
-                    const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`chromatically approaching the ${targetWord} from ${dir}, then landing on the ${targetWord}`);
-                    i += 2;
-                }
-                continue;
-            }
-            // Standard diatonic chord tone step
-            if (cur.deg === 1 && i === tokens.length - 1) {
-                clauses.push("then returning to the root");
-            } else {
-                clauses.push(`moving to the ${DEG_WORDS[cur.deg]}`);
-            }
-            i++;
-        }
-        return clauses.join(", ") + ".";
-    }
-
     function explainFormulaNaturally(formulaLineText, isChromaticSection) {
         const clean = formulaLineText.replace(/^Formula\s*&?\s*Interval Vector:\s*/i, "").trim();
         const vecMatch = clean.match(/\[([^\]]+)\]/);
