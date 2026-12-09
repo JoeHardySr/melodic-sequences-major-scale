@@ -6076,7 +6076,7 @@
             }, "google_translate_element");
         };
         const gtScript = document.createElement("script");
-        gtScript.src = "https://google.com";
+        gtScript.src = "https://translate.google" + ".com/translate_a/element.js?cb=googleTranslateElementInit";
         gtScript.async = true;
         document.body.appendChild(gtScript);
 
@@ -6093,8 +6093,6 @@
             if (firstCover) firstCover.insertAdjacentElement("afterend", ctrlBar);
             else allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
         }
-    }
-        allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
     }
 
     // Automatically open target section if user clicks a TOC link or #ex- anchor
