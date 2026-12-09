@@ -6089,6 +6089,53 @@
         const vecSteps = vecMatch ? vecMatch[1].split("-").map(s => s.trim()) : [];
         return explainMelodicCell(formulaPart, vecSteps);
     }
+    let isReading = false, activeReadBtn = null;
+    function stopReading() {
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        isReading = false;
+        if (activeReadBtn) {
+            activeReadBtn.classList.remove("is-playing");
+            activeReadBtn.textContent = activeReadBtn.dataset.defaultLabel;
+            activeReadBtn = null;
+        }
+    }
+    function speakText(text, btn) {
+        if (!("speechSynthesis" in window)) {
+            alert("Read Aloud is not supported in this browser.");
+            return;
+        }
+        if (isReading && activeReadBtn === btn) {
+            stopReading();
+            return;
+        }
+        stopReading();
+        const utterance = new SpeechSynthesisUtterance(cleanProseForSpeech(text));
+        utterance.lang = document.documentElement.lang || "en-US";
+        utterance.onend = stopReading;
+        utterance.onerror = stopReading;
+        isReading = true;
+        activeReadBtn = btn;
+        btn.classList.add("is-playing");
+        btn.textContent = "■ Stop";
+        window.speechSynthesis.speak(utterance);
+    }
+    window.addEventListener("beforeunload", stopReading);
+
+    function createInlineReadBtn(label, getTextFn) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "web-audio-btn";
+        btn.style.marginLeft = "8px";
+        btn.style.verticalAlign = "middle";
+        btn.dataset.defaultLabel = label;
+        btn.textContent = label;
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            speakText(getTextFn(), btn);
+        });
+        return btn;
+    }
 
     // Build complete narration for featured weekly exercises (prose + formula + ascending/descending degrees, solfège, and notes)
     function buildExerciseNarration(exEl) {
