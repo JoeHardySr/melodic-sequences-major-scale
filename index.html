@@ -6059,7 +6059,8 @@
                 return `${m[1]} ${dirWord}`.trim();
             });
             vecSentence = `, with an interval vector of ${steps.join(", then ")}`;
-                    return `Its interval formula is ${spokenFormula}${vecSentence}.`;
+        }
+        return `Its interval formula is ${spokenFormula}${vecSentence}.`;
     }
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -6398,7 +6399,7 @@
             const badge = document.createElement("span"); badge.className = "web-audio-badge"; badge.textContent = "Interactive Preview";
             const playAscBtn = document.createElement("button"); playAscBtn.type = "button"; playAscBtn.className = "web-audio-btn"; playAscBtn.dataset.defaultLabel = "▶ Play Ascending"; playAscBtn.textContent = playAscBtn.dataset.defaultLabel;
             const playDescBtn = document.createElement("button"); playDescBtn.type = "button"; playDescBtn.className = "web-audio-btn"; playDescBtn.dataset.defaultLabel = "▶ Play Mirror"; playDescBtn.textContent = playDescBtn.dataset.defaultLabel;
-            const keyLabel = document.createElement("label");
+            const keyLabel = document.createElement("label"); keyLabel.className = "web-audio-label"; keyLabel.textContent = "Key: ";
             const keySelect = document.createElement("select"); keySelect.className = "web-audio-select";
             KEYS.forEach((k) => { const opt = document.createElement("option"); opt.value = k.param; opt.textContent = k.label; keySelect.appendChild(opt); });
             keySelect.value = currentKey.param; allSelects.push(keySelect); keyLabel.appendChild(keySelect);
