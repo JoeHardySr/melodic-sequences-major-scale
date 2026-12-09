@@ -6089,6 +6089,30 @@
         const vecSteps = vecMatch ? vecMatch[1].split("-").map(s => s.trim()) : [];
         return explainMelodicCell(formulaPart, vecSteps);
     }
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedKeyParam = (urlParams.get("key") || "C").toLowerCase();
+    let currentKey = KEYS.find(k => k.param.toLowerCase() === requestedKeyParam) || DEFAULT_KEY;
+    const allSelects = [], noteTargets = [];
+
+    function applyGlobalKey(newKey, updateUrl) {
+        currentKey = newKey;
+        allSelects.forEach(sel => { sel.value = newKey.param; });
+        noteTargets.forEach(item => {
+            item.labelEl.textContent = newKey.tonicMidi === 60 ? "Full Ascending Sequence (C Major Notes):" : `Full Ascending Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
+            item.textNode.nodeValue = " " + transposeText(item.originalText, newKey);
+            if (item.descLabelEl && item.descTextNode) {
+                item.descLabelEl.textContent = newKey.tonicMidi === 60 ? "Descending Mirror Sequence (C Major Notes):" : `Descending Mirror Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
+                item.descTextNode.nodeValue = " " + transposeText(item.descOriginalText, newKey);
+            }
+        });
+        if (updateUrl && window.history && window.history.replaceState) {
+            const url = new URL(window.location.href);
+            if (newKey.tonicMidi === 60) url.searchParams.delete("key");
+            else url.searchParams.set("key", newKey.param);
+            window.history.replaceState(null, "", url.toString());
+        }
+    }
+
     let isReading = false, activeReadBtn = null;
     function stopReading() {
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
