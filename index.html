@@ -18,7 +18,7 @@
   "bookEdition": "Complete Sheet Music Edition (Treble & Bass Clefs)",
   "copyrightYear": "2018",
   "datePublished": "2018-12-25",
-  "dateModified": "2026-12-09",
+  "dateModified": "2026-12-10",
   "inLanguage": "en",
   "isbn": "9798148263029",
   "url": "https://joehardysr.github.io/melodic-sequences-major-scale/",
@@ -6236,7 +6236,10 @@
 
         const parts = [desc];
         if (formulaRaw) parts.push(explainFormulaNaturally(formulaRaw));
-        const keyDisplay = currentKey.label.replace(" (Original)", "");
+        const keyDisplay = currentKey.label
+            .replace(" (Original)", "")
+            .replace(/^([A-G])#/, "$1 sharp")
+            .replace(/^([A-G])b/, "$1 flat");
 
         if (ascDegRaw) {
             parts.push(`The full ascending sequence in scale degrees is ${formatDegreesForSpeech(ascDegRaw)}.`);
