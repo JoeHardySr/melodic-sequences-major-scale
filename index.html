@@ -6267,7 +6267,7 @@
     sectionHeadings.forEach((h2, idx) => {
         const details = document.createElement("details");
         details.className = "sec-details";
-        if (idx === 0) details.open = true;
+        if (idx === 0 || idx === sectionHeadings.length - 1) details.open = true;
         const summary = document.createElement("summary");
         summary.className = "sec-summary";
         const sub = h2.nextElementSibling && h2.nextElementSibling.classList.contains("section-subtitle") ? h2.nextElementSibling : null;
