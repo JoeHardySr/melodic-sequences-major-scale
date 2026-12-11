@@ -5969,7 +5969,7 @@
         return rawText.replace(/\b([A-G](?:bb|##|b#|#b|b|#)?)\b/g, (match) => transposeNoteStrict(match, keyObj));
     }
 
-    // Clean prose for TTS ("3-note" -> "three note", "movable-do" -> "movable dough", "solfège" -> "sol-fezh")
+    // Clean prose for TTS ("3-note" -> "three note", "movable-do" -> "movable dough", "solfège" -> "sol-fej")
     function cleanProseForSpeech(text) {
         const activeLang = (document.documentElement.lang || "en").toLowerCase();
         const isEn = activeLang.startsWith("en");
@@ -5979,37 +5979,29 @@
             .replace(/\bchord-tone(s?)\b/gi, "chord tone$1");
         if (isEn) {
             cleaned = cleaned
-                .replace(/\bmovable-do\b/gi, "movable dough")
-                .replace(/\bsolf(?:è|e)ge\b/gi, "sol-fezh");
+                .replace(/\bmovable[- ]do\b/gi, "movable dough")
+                .replace(/\bsolf(?:è|e|&egrave;)ge\b/gi, "sol-fej");
         }
         return cleaned.replace(/\s+/g, " ").trim();
     }
 
-    // Format notes: bonds accidentals, cancels b#/#b to "natural", and pronounces "A" as "Ay" in English so it's never read as "uh"
+    // Format notes: keeps capital "A" (with comma/semicolon pauses) so no reader pronounces it as "I" or "uh"
     function formatNotesForSpeech(notesStr) {
-        const activeLang = (document.documentElement.lang || "en").toLowerCase();
-        const isEn = activeLang.startsWith("en");
         const cells = notesStr.trim().split(/\s+/);
         return cells.map(cell =>
             cell.split("-")
-                .map(n => {
-                    let s = n.trim()
-                        .replace(/^([A-G])(b#|#b)$/, "$1 natural")
-                        .replace(/^([A-G])bb$/, "$1 double-flat")
-                        .replace(/^([A-G])##$/, "$1 double-sharp")
-                        .replace(/^([A-G])b$/, "$1 flat")
-                        .replace(/^([A-G])#$/, "$1 sharp");
-                    if (isEn) {
-                        s = s.replace(/^A(\b)/, "Ay$1");
-                    }
-                    return s;
-                })
+                .map(n => n.trim()
+                    .replace(/^([A-G])(b#|#b)$/, "$1 natural")
+                    .replace(/^([A-G])bb$/, "$1 double-flat")
+                    .replace(/^([A-G])##$/, "$1 double-sharp")
+                    .replace(/^([A-G])b$/, "$1 flat")
+                    .replace(/^([A-G])#$/, "$1 sharp"))
                 .filter(Boolean)
                 .join(", ")
-        ).join(". ");
+        ).join("; ");
     }
 
-    // Format scale degrees: "#4" -> "sharp 4", "b2" -> "flat 2", and separate cells with ". "
+    // Format scale degrees: commas within cells, semicolons between cells
     function formatDegreesForSpeech(seqStr) {
         const cells = seqStr.trim().split(/\s+/);
         return cells.map(cell =>
@@ -6021,10 +6013,10 @@
                     .replace(/^#([1-7])$/, "sharp $1"))
                 .filter(Boolean)
                 .join(", ")
-        ).join(". ");
+        ).join("; ");
     }
 
-    // Language-aware solfège phonetic map (fixes all 17 syllables across English & translated languages)
+    // Language-aware solfège phonetic map (commas within cells, semicolons between cells)
     const LANG_SOLFEGE_MAPS = {
         en: { do: "doh", di: "dee", ra: "rah", re: "ray", ri: "ree", me: "may", mi: "mee", fa: "fah", fi: "fee", se: "say", sol: "sohl", so: "sohl", si: "see", le: "lay", la: "lah", li: "lee", te: "tay", ti: "tee" },
         es: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
@@ -6049,7 +6041,7 @@
                 })
                 .filter(Boolean)
                 .join(", ")
-        ).join(". ");
+        ).join("; ");
     }
 
     const DEG_WORDS = { 1: "root", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh" };
