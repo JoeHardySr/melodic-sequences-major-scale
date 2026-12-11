@@ -6087,12 +6087,13 @@
                 const d2 = (n2.semi - targetT.semi + 12) % 12;
                 const dir1 = d1 >= 6 ? "lower" : "upper";
                 const dir2 = d2 >= 6 ? "lower" : "upper";
+                const articleSurround = dir1 === "upper" ? "an" : "a";
                 if (isAtEndOfCell) {
-                    clauses.push(`encloses the first note of the next cell with a ${dir1}-to-${dir2} chromatic surround, and resolves to the first note of the next cell`);
+                    clauses.push(`encloses the first note of the next cell with ${articleSurround} ${dir1}-to-${dir2} chromatic surround, and resolves to the first note of the next cell`);
                     i += 2;
                 } else {
                     const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`encloses the ${targetWord} with a ${dir1}-to-${dir2} chromatic surround, and lands on the ${targetWord}`);
+                    clauses.push(`encloses the ${targetWord} with ${articleSurround} ${dir1}-to-${dir2} chromatic surround, and lands on the ${targetWord}`);
                     prevDeg = targetT.deg;
                     i += 3;
                 }
@@ -6103,13 +6104,13 @@
                 const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 1];
                 const diff = (cur.semi - targetT.semi + 12) % 12;
                 const dir = diff >= 6 ? "lower" : "upper";
-                const articleDir = dir === "upper" ? "an upper" : "a lower";
+                const articleNeighbor = dir === "upper" ? "an" : "a";
                 if (isAtEndOfCell) {
-                    clauses.push(`approaches the first note of the next cell via ${articleDir} chromatic neighbor, and resolves to the first note of the next cell`);
+                    clauses.push(`approaches the first note of the next cell via ${articleNeighbor} ${dir} chromatic neighbor, and resolves to the first note of the next cell`);
                     i += 1;
                 } else {
                     const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`approaches the ${targetWord} via ${articleDir} chromatic neighbor, and lands on the ${targetWord}`);
+                    clauses.push(`approaches the ${targetWord} via ${articleNeighbor} ${dir} chromatic neighbor, and lands on the ${targetWord}`);
                     prevDeg = targetT.deg;
                     i += 2;
                 }
