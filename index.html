@@ -6045,11 +6045,12 @@
                 .map(syl => {
                     const clean = syl.trim();
                     if (!clean) return "";
-                    return map[clean.toLowerCase()] || clean;
+                    const word = map[clean.toLowerCase()] || clean;
+                    return word.charAt(0).toUpperCase() + word.slice(1);
                 })
                 .filter(Boolean)
-                .join(", ")
-        ).join("; ");
+                .join(". ")
+        ).join(" ... ");
     }
 
     const DEG_WORDS = { 1: "root", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh" };
