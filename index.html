@@ -5985,23 +5985,31 @@
         return cleaned.replace(/\s+/g, " ").trim();
     }
 
-    // Format notes: keeps capital "A" (with comma/semicolon pauses) so no reader pronounces it as "I" or "uh"
+    // 1. Format Note Names: forces capital letter "A" (never "uh" or "I") + commas within cells, semicolons between cells
     function formatNotesForSpeech(notesStr) {
+        const activeLang = (document.documentElement.lang || "en").toLowerCase();
+        const isEn = activeLang.startsWith("en");
         const cells = notesStr.trim().split(/\s+/);
         return cells.map(cell =>
             cell.split("-")
-                .map(n => n.trim()
-                    .replace(/^([A-G])(b#|#b)$/, "$1 natural")
-                    .replace(/^([A-G])bb$/, "$1 double-flat")
-                    .replace(/^([A-G])##$/, "$1 double-sharp")
-                    .replace(/^([A-G])b$/, "$1 flat")
-                    .replace(/^([A-G])#$/, "$1 sharp"))
+                .map(n => {
+                    let s = n.trim()
+                        .replace(/^([A-G])(b#|#b)$/, "$1 natural")
+                        .replace(/^([A-G])bb$/, "$1 double-flat")
+                        .replace(/^([A-G])##$/, "$1 double-sharp")
+                        .replace(/^([A-G])b$/, "$1 flat")
+                        .replace(/^([A-G])#$/, "$1 sharp");
+                    if (isEn) {
+                        s = s.replace(/^A(\b)/, '"A"$1');
+                    }
+                    return s;
+                })
                 .filter(Boolean)
                 .join(", ")
         ).join("; ");
     }
 
-    // Format scale degrees: commas within cells, semicolons between cells
+    // 2. Format Scale Degree Numbers: commas within cells, semicolons between cells
     function formatDegreesForSpeech(seqStr) {
         const cells = seqStr.trim().split(/\s+/);
         return cells.map(cell =>
@@ -6016,7 +6024,7 @@
         ).join("; ");
     }
 
-    // Language-aware solfège phonetic map (commas within cells, semicolons between cells)
+    // 3. Format Solfège Syllables: commas within cells, semicolons between cells
     const LANG_SOLFEGE_MAPS = {
         en: { do: "doh", di: "dee", ra: "rah", re: "ray", ri: "ree", me: "may", mi: "mee", fa: "fah", fi: "fee", se: "say", sol: "sohl", so: "sohl", si: "see", le: "lay", la: "lah", li: "lee", te: "tay", ti: "tee" },
         es: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
