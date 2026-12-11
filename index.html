@@ -6022,24 +6022,6 @@
         ).join(" || ");
     }
 
-    // 3. Format Solfège Syllables (capitalized + ". " gives crisp 1-by-1 note pauses inside each cell)
-    function formatSolfegeForSpeech(seqStr) {
-        const activeLang = (document.documentElement.lang || "en").toLowerCase().split("-")[0];
-        const map = LANG_SOLFEGE_MAPS[activeLang] || LANG_SOLFEGE_MAPS.en;
-        const cells = seqStr.trim().split(/\s+/);
-        return cells.map(cell =>
-            cell.split("-")
-                .map(syl => {
-                    const clean = syl.trim();
-                    if (!clean) return "";
-                    const word = map[clean.toLowerCase()] || clean;
-                    return word.charAt(0).toUpperCase() + word.slice(1);
-                })
-                .filter(Boolean)
-                .join(". ")
-        ).join(" || ");
-    }
-
     // 3. Format Solfège Syllables: commas within cells, semicolons between cells
     const LANG_SOLFEGE_MAPS = {
         en: { do: "doh", di: "dee", ra: "rah", re: "ray", ri: "ree", me: "may", mi: "mee", fa: "fah", fi: "fee", se: "say", sol: "sohl", so: "sohl", si: "see", le: "lay", la: "lah", li: "lee", te: "tay", ti: "tee" },
