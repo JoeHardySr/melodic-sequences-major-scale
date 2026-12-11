@@ -5985,7 +5985,7 @@
         return cleaned.replace(/\s+/g, " ").trim();
     }
 
-    // 1. Format Note Names: forces capital letter "A" (never "uh" or "I") + commas within cells, semicolons between cells
+        // 1. Format Note Names
     function formatNotesForSpeech(notesStr) {
         const activeLang = (document.documentElement.lang || "en").toLowerCase();
         const isEn = activeLang.startsWith("en");
@@ -5999,17 +5999,15 @@
                         .replace(/^([A-G])##$/, "$1 double-sharp")
                         .replace(/^([A-G])b$/, "$1 flat")
                         .replace(/^([A-G])#$/, "$1 sharp");
-                    if (isEn) {
-                        s = s.replace(/^A(\b)/, '"A"$1');
-                    }
+                    if (isEn) s = s.replace(/^A(\b)/, '"A"$1');
                     return s;
                 })
                 .filter(Boolean)
                 .join(", ")
-        ).join("; ");
+        ).join(" || ");
     }
 
-    // 2. Format Scale Degree Numbers: commas within cells, semicolons between cells
+    // 2. Format Scale Degree Numbers
     function formatDegreesForSpeech(seqStr) {
         const cells = seqStr.trim().split(/\s+/);
         return cells.map(cell =>
@@ -6021,7 +6019,25 @@
                     .replace(/^#([1-7])$/, "sharp $1"))
                 .filter(Boolean)
                 .join(", ")
-        ).join("; ");
+        ).join(" || ");
+    }
+
+    // 3. Format Solfège Syllables (capitalized + ". " gives crisp 1-by-1 note pauses inside each cell)
+    function formatSolfegeForSpeech(seqStr) {
+        const activeLang = (document.documentElement.lang || "en").toLowerCase().split("-")[0];
+        const map = LANG_SOLFEGE_MAPS[activeLang] || LANG_SOLFEGE_MAPS.en;
+        const cells = seqStr.trim().split(/\s+/);
+        return cells.map(cell =>
+            cell.split("-")
+                .map(syl => {
+                    const clean = syl.trim();
+                    if (!clean) return "";
+                    const word = map[clean.toLowerCase()] || clean;
+                    return word.charAt(0).toUpperCase() + word.slice(1);
+                })
+                .filter(Boolean)
+                .join(". ")
+        ).join(" || ");
     }
 
     // 3. Format Solfège Syllables: commas within cells, semicolons between cells
