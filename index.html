@@ -6217,6 +6217,24 @@
         speakNext();
     }
 
+    window.addEventListener("beforeunload", stopReading);
+
+    function createInlineReadBtn(label, getTextFn) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "web-audio-btn";
+        btn.style.marginLeft = "8px";
+        btn.style.verticalAlign = "middle";
+        btn.dataset.defaultLabel = label;
+        btn.textContent = label;
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            speakText(getTextFn(), btn);
+        });
+        return btn;
+    }
+
     function buildExerciseNarration(exEl) {
         const desc = exEl.querySelector(".exercise-desc")?.textContent.replace(/\s+/g, " ").trim() || "";
         const imgEl = exEl.querySelector(".notation-img");
