@@ -6242,10 +6242,11 @@
 
         const parts = [desc];
         if (formulaRaw) parts.push(explainFormulaNaturally(formulaRaw));
-        const keyDisplay = currentKey.label
+                const keyDisplay = currentKey.label
             .replace(" (Original)", "")
             .replace(/^([A-G])#/, "$1 sharp")
-            .replace(/^([A-G])b/, "$1 flat");
+            .replace(/^([A-G])b/, "$1 flat")
+            .replace(/^A(\b)/, '"A"$1');
 
         if (ascDegRaw) {
             parts.push(`The full ascending sequence in scale degrees is ${formatDegreesForSpeech(ascDegRaw)}.`);
