@@ -6184,8 +6184,9 @@
         }
     }
 
-    let isReading = false, activeReadBtn = null;
+    let isReading = false, activeReadBtn = null, readTimer = null;
     function stopReading() {
+        if (readTimer) { clearTimeout(readTimer); readTimer = null; }
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
         isReading = false;
         if (activeReadBtn) {
@@ -6204,32 +6205,34 @@
             return;
         }
         stopReading();
-        const utterance = new SpeechSynthesisUtterance(cleanProseForSpeech(text));
-        utterance.lang = document.documentElement.lang || "en-US";
-        utterance.onend = stopReading;
-        utterance.onerror = stopReading;
+        const chunks = text.split(/\s*\|\|\s*/).map(c => cleanProseForSpeech(c)).filter(Boolean);
+        if (!chunks.length) return;
+
         isReading = true;
         activeReadBtn = btn;
         btn.classList.add("is-playing");
         btn.textContent = "■ Stop";
-        window.speechSynthesis.speak(utterance);
-    }
-    window.addEventListener("beforeunload", stopReading);
 
-    function createInlineReadBtn(label, getTextFn) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "web-audio-btn";
-        btn.style.marginLeft = "8px";
-        btn.style.verticalAlign = "middle";
-        btn.dataset.defaultLabel = label;
-        btn.textContent = label;
-        btn.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            speakText(getTextFn(), btn);
-        });
-        return btn;
+        let idx = 0;
+        const speakNext = () => {
+            if (!isReading || idx >= chunks.length) {
+                stopReading();
+                return;
+            }
+            const utterance = new SpeechSynthesisUtterance(chunks[idx++]);
+            utterance.lang = document.documentElement.lang || "en-US";
+            utterance.onend = () => {
+                if (!isReading) return;
+                if (idx < chunks.length) {
+                    readTimer = setTimeout(speakNext, 400); // 400ms longer pause between cells
+                } else {
+                    stopReading();
+                }
+            };
+            utterance.onerror = stopReading;
+            window.speechSynthesis.speak(utterance);
+        };
+        speakNext();
     }
 
     function buildExerciseNarration(exEl) {
