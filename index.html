@@ -6095,12 +6095,13 @@
                 const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 1];
                 const diff = (cur.semi - targetT.semi + 12) % 12;
                 const dir = diff >= 6 ? "lower" : "upper";
+                const articleDir = dir === "upper" ? "an upper" : "a lower";
                 if (isAtEndOfCell) {
-                    clauses.push(`approaches the first note of the next cell via a ${dir} chromatic neighbor, and resolves to the first note of the next cell`);
+                    clauses.push(`approaches the first note of the next cell via ${articleDir} chromatic neighbor, and resolves to the first note of the next cell`);
                     i += 1;
                 } else {
                     const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`approaches the ${targetWord} via a ${dir} chromatic neighbor, and lands on the ${targetWord}`);
+                    clauses.push(`approaches the ${targetWord} via ${articleDir} chromatic neighbor, and lands on the ${targetWord}`);
                     prevDeg = targetT.deg;
                     i += 2;
                 }
