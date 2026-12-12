@@ -5980,7 +5980,8 @@
             .replace(/\bchord-tone(s?)\b/gi, "chord tone$1");
         if (isEn) {
             cleaned = cleaned
-                .replace(/\bHow to Use This Book\b/g, "How to use this book")
+                .replace(/\bhow to use this book\b/gi, "How to use this book")
+                .replace(/\binstrument\s+especially\b/gi, "instrument, especially")
                 .replace(/\bmovable[- ]do\b/gi, "movable dough")
                 .replace(/\bsolf(?:è|e|&egrave;)ge\b/gi, "soul fedge");
         }
