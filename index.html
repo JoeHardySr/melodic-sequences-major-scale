@@ -6003,10 +6003,8 @@ const LANG_CADENCE_SCALE = {
 
 function getAdaptivePauses() {
     const scale = LANG_CADENCE_SCALE[getActiveLangCode()] || 1.00;
-    const rawNote = Math.round(measuredSyllableMs * NOTE_PAUSE_RATIO * scale);
     const rawCell = Math.round(measuredSyllableMs * CELL_PAUSE_RATIO * scale);
     return {
-        note: Math.max(120, Math.min(280, rawNote)),
         cell: Math.max(360, Math.min(680, rawCell))
     };
 }
