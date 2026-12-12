@@ -5969,25 +5969,36 @@
         return rawText.replace(/\b([A-G](?:bb|##|b#|#b|b|#)?)\b/g, (match) => transposeNoteStrict(match, keyObj));
     }
 
-    // Clean prose for TTS ("3-note" -> "three note", "movable-do" -> "movable dough", "solfège" -> "sol-fej")
+    // Clean prose for TTS ("3-note" -> "three note", "two-," -> "two,", "movable-do" -> "movable dough", "solfège" -> "soul fedge")
     function cleanProseForSpeech(text) {
         const activeLang = (document.documentElement.lang || "en").toLowerCase();
         const isEn = activeLang.startsWith("en");
         const numMap = { "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight" };
         let cleaned = text
             .replace(/\b([1-8])-note\b/gi, (_, n) => `${numMap[n] || n} note`)
+            .replace(/\b(one|two|three|four|five|six|seven|eight|[1-8])-(?=\s|,|and\b|or\b)/gi, (_, w) => `${numMap[w.toLowerCase()] || w}`)
             .replace(/\bchord-tone(s?)\b/gi, "chord tone$1");
         if (isEn) {
             cleaned = cleaned
+                .replace(/\bHow to Use This Book\b/g, "How to use this book")
                 .replace(/\bmovable[- ]do\b/gi, "movable dough")
                 .replace(/\bsolf(?:è|e|&egrave;)ge\b/gi, "soul fedge");
         }
         return cleaned.replace(/\s+/g, " ").trim();
     }
 
-    // TINKER WITH THESE TWO NUMBERS (in milliseconds):
-    const NOTE_PAUSE_MS = 120; // Pause between individual notes within a cell
-    const CELL_PAUSE_MS = 360; // Pause between cells
+    // Ratio-scaled pause table anchored to English ideal (120ms note / 360ms cell)
+    const LANG_PAUSES = {
+        en: { note: 120, cell: 360 },
+        de: { note: 126, cell: 378 },
+        pt: { note: 114, cell: 342 },
+        zh: { note: 114, cell: 342 },
+        ko: { note: 108, cell: 324 },
+        fr: { note: 106, cell: 317 },
+        it: { note: 106, cell: 317 },
+        es: { note: 102, cell: 306 },
+        ja: { note: 102, cell: 306 }
+    };
 
     // 1. Format Note Names
     function formatNotesForSpeech(notesStr) {
