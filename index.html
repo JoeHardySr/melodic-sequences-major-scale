@@ -5987,8 +5987,7 @@
         return cleaned.replace(/[ \t]+/g, " ").trim();
     }
 
-// Percentage-based adaptive pauses anchored to standard English TTS baseline (120ms note / 360ms cell at ~230ms/syllable)
-const NOTE_PAUSE_RATIO = 120 / 230;
+// Percentage-based adaptive cell pause anchored to standard English TTS baseline (360ms cell at ~230ms/syllable)
 const CELL_PAUSE_RATIO = 360 / 230;
 let measuredSyllableMs = 230;
 
