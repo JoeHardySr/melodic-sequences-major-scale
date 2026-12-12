@@ -6574,6 +6574,24 @@
             else exEl.insertBefore(bar, exEl.firstChild);
         }
     });
+    function syncSrOnlyForLanguage() {
+        const isEn = (document.documentElement.lang || "en").toLowerCase().startsWith("en");
+        document.querySelectorAll("li").forEach(li => {
+            const vis = li.querySelector('span[aria-hidden="true"]');
+            const sr = li.querySelector(".sr-only");
+            if (!vis || !sr) return;
+            if (!sr.dataset.enText) sr.dataset.enText = sr.textContent;
+            if (isEn) {
+                sr.textContent = sr.dataset.enText;
+            } else if (vis.textContent.toLowerCase().includes("solf")) {
+                sr.textContent = vis.textContent.replace(/[()]/g, "");
+            } else {
+                sr.textContent = vis.textContent.trim().split(/\s+/).map(c => c.split("-").join(". ")).join("; ") + ".";
+            }
+        });
+    }
+    new MutationObserver(syncSrOnlyForLanguage).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+
     if (currentKey.tonicMidi !== 60) applyGlobalKey(currentKey, false);
 })();
 </script>
