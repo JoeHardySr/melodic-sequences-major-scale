@@ -6190,8 +6190,22 @@
             return;
         }
         stopReading();
-        const chunks = text.split(/\s*\|\|\s*/).map(c => cleanProseForSpeech(c)).filter(Boolean);
-        if (!chunks.length) return;
+
+        // Parse segments separated by "||" (cell pause) and "|" (note pause)
+        const segments = [];
+        const cellParts = text.split(/\s*\|\|\s*/);
+        cellParts.forEach((cellPart, cIdx) => {
+            const noteParts = cellPart.split(/\s*\|\s*/);
+            noteParts.forEach((notePart, nIdx) => {
+                const cleaned = cleanProseForSpeech(notePart);
+                if (!cleaned) return;
+                const isLastNoteInCell = (nIdx === noteParts.length - 1);
+                const isLastCell = (cIdx === cellParts.length - 1);
+                const pauseAfter = isLastCell && isLastNoteInCell ? 0 : (isLastNoteInCell ? CELL_PAUSE_MS : NOTE_PAUSE_MS);
+                segments.push({ text: cleaned, pauseAfter });
+            });
+        });
+        if (!segments.length) return;
 
         isReading = true;
         activeReadBtn = btn;
@@ -6200,16 +6214,17 @@
 
         let idx = 0;
         const speakNext = () => {
-            if (!isReading || idx >= chunks.length) {
+            if (!isReading || idx >= segments.length) {
                 stopReading();
                 return;
             }
-            const utterance = new SpeechSynthesisUtterance(chunks[idx++]);
+            const seg = segments[idx++];
+            const utterance = new SpeechSynthesisUtterance(seg.text);
             utterance.lang = document.documentElement.lang || "en-US";
             utterance.onend = () => {
                 if (!isReading) return;
-                if (idx < chunks.length) {
-                    readTimer = setTimeout(speakNext, 400); // 400ms longer pause between cells
+                if (idx < segments.length) {
+                    readTimer = setTimeout(speakNext, seg.pauseAfter);
                 } else {
                     stopReading();
                 }
