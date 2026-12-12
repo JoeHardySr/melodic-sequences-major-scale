@@ -6247,6 +6247,156 @@
         };
         speakNext();
     }
+    window.addEventListener("beforeunload", stopReading);
+
+    function createInlineReadBtn(label, getTextFn) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "web-audio-btn";
+        btn.style.marginLeft = "8px";
+        btn.style.verticalAlign = "middle";
+        btn.dataset.defaultLabel = label;
+        btn.textContent = label;
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            speakText(getTextFn(), btn);
+        });
+        return btn;
+    }
+
+    function buildExerciseNarration(exEl) {
+        const desc = exEl.querySelector(".exercise-desc")?.textContent.replace(/\s+/g, " ").trim() || "";
+        const imgEl = exEl.querySelector(".notation-img");
+        if (!imgEl) {
+            return desc;
+        }
+        const altMatch = (imgEl.getAttribute("alt") || "").match(/Exercise \d+:\s*([^\]]+\])/);
+        let formulaRaw = altMatch ? altMatch[1].trim() : "";
+
+        let ascDegRaw = "", descDegRaw = "", ascSolfRaw = "", descSolfRaw = "", ascRaw = "", descRaw = "";
+        exEl.querySelectorAll("li").forEach(li => {
+            const strong = li.querySelector("strong");
+            if (!strong) return;
+            const lbl = strong.textContent.trim();
+            const clone = li.cloneNode(true);
+            clone.querySelectorAll(".sr-only").forEach(el => el.remove());
+            const val = clone.textContent.replace(lbl, "").trim();
+            if (!formulaRaw && lbl.includes("Formula")) formulaRaw = val;
+            else if (lbl.includes("Scale Degrees") && lbl.includes("Ascending")) ascDegRaw = val;
+            else if (lbl.includes("Scale Degrees") && lbl.includes("Descending")) descDegRaw = val;
+            else if (lbl.includes("Solf") && lbl.includes("Ascending")) ascSolfRaw = val;
+            else if (lbl.includes("Solf") && lbl.includes("Descending")) descSolfRaw = val;
+            else if (lbl.includes("Full Ascending Sequence") && lbl.includes("Notes")) ascRaw = val;
+            else if (lbl.includes("Descending Mirror Sequence") && lbl.includes("Notes")) descRaw = val;
+        });
+
+        const parts = [desc];
+        if (formulaRaw) parts.push(explainFormulaNaturally(formulaRaw));
+        const keyDisplay = currentKey.label
+            .replace(" (Original)", "")
+            .replace(/^([A-G])#/, "$1 sharp")
+            .replace(/^([A-G])b/, "$1 flat")
+            .replace(/^A(\b)/, '"A"$1');
+
+        const LANG_LABELS = {
+            en: { ascDeg: "The full ascending sequence in scale degrees is", ascSolf: "In movable dough soul fedge, the ascending sequence is", ascNotes: `In ${keyDisplay}, the full ascending notes are`, descDeg: "For the descending mirror, the scale degrees are", descSolf: "In movable dough soul fedge, the descending mirror is", descNotes: `In ${keyDisplay}, the descending mirror notes are` },
+            es: { ascDeg: "La secuencia ascendente en grados de la escala es", ascSolf: "En solfeo móvil, la secuencia ascendente es", ascNotes: `En ${keyDisplay}, las notas ascendentes son`, descDeg: "Para el espejo descendente, los grados de la escala son", descSolf: "En solfeo móvil, el espejo descendente es", descNotes: `En ${keyDisplay}, las notas descendentes son` },
+            fr: { ascDeg: "La séquence ascendante en degrés de la gamme est", ascSolf: "En solfège mobile, la séquence ascendante est", ascNotes: `En ${keyDisplay}, les notes ascendantes sont`, descDeg: "Pour le miroir descendant, les degrés de la gamme sont", descSolf: "En solfège mobile, le miroir descendant est", descNotes: `En ${keyDisplay}, les notes descendantes sont` },
+            de: { ascDeg: "Die aufsteigende Sequenz in Tonleiterstufen ist", ascSolf: "Im beweglichen Solfège ist die aufsteigende Sequenz", ascNotes: `In ${keyDisplay} sind die aufsteigenden Noten`, descDeg: "Für die absteigende Spiegelung sind die Tonleiterstufen", descSolf: "Im beweglichen Solfège ist die absteigende Spiegelung", descNotes: `In ${keyDisplay} sind die absteigenden Noten` },
+            it: { ascDeg: "La sequenza ascendente nei gradi della scala è", ascSolf: "Nel solfeggio mobile, la sequenza ascendente è", ascNotes: `In ${keyDisplay}, le note ascendenti sono`, descDeg: "Per lo specchio discendente, i gradi della scala sono", descSolf: "Nel solfeggio mobile, lo specchio discendente è", descNotes: `In ${keyDisplay}, le note discendenti sono` },
+            pt: { ascDeg: "A sequência ascendente nos graus da escala é", ascSolf: "No solfejo móvel, a sequência ascendente é", ascNotes: `Em ${keyDisplay}, as notas ascendentes são`, descDeg: "Para o espelho descendente, os graus da escala são", descSolf: "No solfejo móvel, o espelho descendente é", descNotes: `Em ${keyDisplay}, as notas descendentes são` },
+            ja: { ascDeg: "上行シークエンスのスケール度数は", ascSolf: "移動ドのソルフェージュでの上行シークエンスは", ascNotes: `${keyDisplay}での上行音名は`, descDeg: "下行ミラーのスケール度数は", descSolf: "移動ドのソルフェージュでの下行ミラーは", descNotes: `${keyDisplay}での下行音名は` },
+            ko: { ascDeg: "상행 시퀀스의 음계 도수는", ascSolf: "이동도 솔페주에서 상행 시퀀스는", ascNotes: `${keyDisplay}의 상행 음이름은`, descDeg: "하행 미러의 음계 도수는", descSolf: "이동도 솔페주에서 하행 미러는", descNotes: `${keyDisplay}의 하행 음이름은` },
+            zh: { ascDeg: "上行模进的音阶级数是", ascSolf: "首调唱名法的上行模进是", ascNotes: `在${keyDisplay}中，上行音名是`, descDeg: "下行镜像的音阶级数是", descSolf: "首调唱名法的下行镜像是", descNotes: `在${keyDisplay}中，下行音名是` }
+        };
+        const langCode = (document.documentElement.lang || "en").toLowerCase().split("-")[0];
+        const t = LANG_LABELS[langCode] || LANG_LABELS.en;
+
+        if (ascDegRaw) parts.push(`${t.ascDeg} ${formatDegreesForSpeech(ascDegRaw)}.`);
+        if (ascSolfRaw) parts.push(`${t.ascSolf} ${formatSolfegeForSpeech(ascSolfRaw)}.`);
+        if (ascRaw) parts.push(`${t.ascNotes} ${formatNotesForSpeech(ascRaw)} ||`);
+        if (descDegRaw) parts.push(`${t.descDeg} ${formatDegreesForSpeech(descDegRaw)}.`);
+        if (descSolfRaw) parts.push(`${t.descSolf} ${formatSolfegeForSpeech(descSolfRaw)}.`);
+        if (descRaw) parts.push(`${t.descNotes} ${formatNotesForSpeech(descRaw)}.`);
+
+        return parts.filter(Boolean).join(" ");
+    }
+
+    const sectionHeadings = Array.from(document.querySelectorAll("h2")).filter(h => /^Section\s+\d+\b/i.test(h.textContent.trim()));
+    const allSectionDetails = [];
+    sectionHeadings.forEach((h2, idx) => {
+        const details = document.createElement("details");
+        details.className = "sec-details";
+        if (idx === 0 || idx === sectionHeadings.length - 1) details.open = true;
+        const summary = document.createElement("summary");
+        summary.className = "sec-summary";
+        const sub = h2.nextElementSibling && h2.nextElementSibling.classList.contains("section-subtitle") ? h2.nextElementSibling : null;
+
+        const secReadBtn = createInlineReadBtn("🔊 Read Section", () => {
+            const secParts = [h2.textContent.replace(/🔊.*$/, "").trim()];
+            if (sub) secParts.push(sub.textContent.trim());
+            details.querySelectorAll(".exercise").forEach(ex => {
+                secParts.push(buildExerciseNarration(ex));
+            });
+            return secParts.join(". ");
+        });
+        h2.appendChild(secReadBtn);
+
+        const hint = document.createElement("span");
+        hint.className = "sec-toggle-hint";
+        hint.textContent = details.open ? "▼ Hide Section Exercises" : "▶ Show Section Exercises (Saves Data Until Opened)";
+        details.addEventListener("toggle", () => {
+            hint.textContent = details.open ? "▼ Hide Section Exercises" : "▶ Show Section Exercises (Saves Data Until Opened)";
+        });
+        h2.parentNode.insertBefore(details, h2);
+        summary.appendChild(h2);
+        if (sub) summary.appendChild(sub);
+        summary.appendChild(hint);
+        details.appendChild(summary);
+        while (details.nextSibling) {
+            const next = details.nextSibling;
+            if (next.nodeType === 1 && (next.tagName === "H2" || next.classList.contains("cover-container") || next.querySelector?.('img[src*="backcover"]'))) {
+                break;
+            }
+            details.appendChild(next);
+        }
+        allSectionDetails.push(details);
+    });
+
+    const frontCoverImg = document.querySelector('img[src*="frontcover"], img[alt*="Front Cover"]');
+    const mainTitle = document.querySelector("h1.title, h1");
+
+    const getCleanNodeText = (el) => {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll(".sr-only, .web-audio-btn").forEach(n => n.remove());
+        return clone.textContent.replace(/\s+/g, " ").trim();
+    };
+
+    const getChunkFrontMatter = () => {
+        if (!mainTitle) return "";
+        const parts = [];
+        let node = mainTitle;
+        while (node) {
+            if (node.tagName === "H2" && /Table of Contents/i.test(node.textContent)) break;
+            const txt = getCleanNodeText(node);
+            if (txt) parts.push(txt);
+            node = node.nextElementSibling;
+        }
+        return parts.join(". ");
+    };
+
+    const getHeadingSectionText = (headingEl) => {
+        if (!headingEl) return "";
+        const parts = [getCleanNodeText(headingEl)];
+        let node = headingEl.nextElementSibling;
+        while (node && node.tagName !== "H2" && !node.classList.contains("sec-details")) {
+            const txt = getCleanNodeText(node);
+            if (txt) parts.push(txt);
+            node = node.nextElementSibling;
+        }
+        return parts.join(". ");
+    };
 
     if (mainTitle) {
         const frontBtnWrap = document.createElement("div");
