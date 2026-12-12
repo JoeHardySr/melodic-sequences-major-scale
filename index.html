@@ -6029,7 +6029,7 @@ function formatNotesForSpeech(notesStr) {
                 return s;
             })
             .filter(Boolean)
-            .join("; | ")
+            .join(", | ")
     ).join(". || ");
 }
 
@@ -6044,7 +6044,7 @@ function formatDegreesForSpeech(seqStr) {
                 .replace(/^b([1-7])$/, "flat $1")
                 .replace(/^#([1-7])$/, "sharp $1"))
             .filter(Boolean)
-            .join("; | ")
+            .join(", | ")
     ).join(". || ");
 }
 
@@ -6076,7 +6076,7 @@ function formatSolfegeForSpeech(seqStr) {
                 return map[clean.toLowerCase()] || clean;
             })
             .filter(Boolean)
-            .join("; | ")
+            .join(", | ")
     ).join(". || ");
 }
 
