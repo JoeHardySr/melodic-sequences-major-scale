@@ -6325,11 +6325,11 @@ function formatSolfegeForSpeech(seqStr) {
     }
 
     function buildExerciseNarration(exEl) {
-        const desc = exEl.querySelector(".exercise-desc")?.textContent.replace(/\s+/g, " ").trim() || "";
         const imgEl = exEl.querySelector(".notation-img");
         if (!imgEl) {
-            return desc;
+            return "";
         }
+        const desc = exEl.querySelector(".exercise-desc")?.textContent.replace(/\s+/g, " ").trim() || "";
         const altMatch = (imgEl.getAttribute("alt") || "").match(/Exercise \d+:\s*([^\]]+\])/);
         let formulaRaw = altMatch ? altMatch[1].trim() : "";
 
