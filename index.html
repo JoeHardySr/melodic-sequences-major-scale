@@ -6216,7 +6216,35 @@
                 const isLastNoteInCell = (nIdx === noteParts.length - 1);
                 const isLastCell = (cIdx === cellParts.length - 1);
                 const pauseAfter = isLastCell && isLastNoteInCell ? 0 : (isLastNoteInCell ? timing.cell : timing.note);
-                segments.push({ text: cleaned, pauseAfter });
+
+                // Auto-chunk long prose (TOC, Intro, Full Sample) into mobile-safe pieces (< 220 chars)
+                const subChunks = (cleaned.length > 220 || cleaned.includes("\n"))
+                    ? cleaned.split(/(?<=[.!?;:])\s+|\n+/).reduce((acc, part) => {
+                        const trimmed = part.trim();
+                        if (!trimmed) return acc;
+                        if (trimmed.length <= 220) {
+                            acc.push(trimmed);
+                        } else {
+                            const words = trimmed.split(/\s+/);
+                            let line = "";
+                            words.forEach(w => {
+                                if ((line + " " + w).trim().length > 200) {
+                                    acc.push(line.trim());
+                                    line = w;
+                                } else {
+                                    line = (line + " " + w).trim();
+                                }
+                            });
+                            if (line) acc.push(line);
+                        }
+                        return acc;
+                    }, [])
+                    : [cleaned];
+
+                subChunks.forEach((chunk, sIdx) => {
+                    const isLastSub = (sIdx === subChunks.length - 1);
+                    segments.push({ text: chunk, pauseAfter: isLastSub ? pauseAfter : 80 });
+                });
             });
         });
         if (!segments.length) return;
@@ -6244,6 +6272,7 @@
                 }
             };
             utterance.onerror = stopReading;
+            window.speechSynthesis.resume();
             window.speechSynthesis.speak(utterance);
         };
         speakNext();
