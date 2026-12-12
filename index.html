@@ -5987,85 +5987,98 @@
         return cleaned.replace(/[ \t]+/g, " ").trim();
     }
 
-    // Percentage-based adaptive pauses anchored to macOS Monterey 12 + Chrome x86_64 (~230ms/syllable -> 120ms note / 345ms cell)
-    const NOTE_PAUSE_RATIO = 0.52;
-    const CELL_PAUSE_RATIO = 1.50;
-    let measuredSyllableMs = 230;
+// Percentage-based adaptive pauses anchored to standard English TTS baseline (120ms note / 360ms cell at ~230ms/syllable)
+const NOTE_PAUSE_RATIO = 120 / 230;
+const CELL_PAUSE_RATIO = 360 / 230;
+let measuredSyllableMs = 230;
 
-    function getAdaptivePauses() {
-        const rawNote = Math.round(measuredSyllableMs * NOTE_PAUSE_RATIO);
-        const rawCell = Math.round(measuredSyllableMs * CELL_PAUSE_RATIO);
-        return {
-            note: Math.max(75, Math.min(180, rawNote)),
-            cell: Math.max(220, Math.min(480, rawCell))
-        };
-    }
+function getActiveLangCode() {
+    const gtCombo = document.querySelector(".goog-te-combo");
+    const rawLang = (gtCombo && gtCombo.value) ? gtCombo.value : (document.documentElement.lang || "en");
+    return rawLang.toLowerCase().split("-")[0];
+}
 
-    // 1. Format Note Names
-    function formatNotesForSpeech(notesStr) {
-        const activeLang = (document.documentElement.lang || "en").toLowerCase();
-        const isEn = activeLang.startsWith("en");
-        const cells = notesStr.trim().split(/\s+/);
-        return cells.map(cell =>
-            cell.split("-")
-                .map(n => {
-                    let s = n.trim()
-                        .replace(/^([A-G])(b#|#b)$/, "$1 natural")
-                        .replace(/^([A-G])bb$/, "$1 double-flat")
-                        .replace(/^([A-G])##$/, "$1 double-sharp")
-                        .replace(/^([A-G])b$/, "$1 flat")
-                        .replace(/^([A-G])#$/, "$1 sharp");
-                    if (isEn) s = s.replace(/^A(\b)/, '"A"$1');
-                    return s;
-                })
-                .filter(Boolean)
-                .join(" | ")
-        ).join(" || ");
-    }
+const LANG_CADENCE_SCALE = {
+    en: 1.00, de: 1.02, fr: 1.12, es: 1.15, it: 1.15, pt: 1.12, ja: 1.18, ko: 1.15, zh: 1.10, ru: 1.05, ar: 1.08, hi: 1.08
+};
 
-    // 2. Format Scale Degree Numbers
-    function formatDegreesForSpeech(seqStr) {
-        const cells = seqStr.trim().split(/\s+/);
-        return cells.map(cell =>
-            cell.split("-")
-                .map(tok => tok.trim()
-                    .replace(/^bb([1-7])$/, "double-flat $1")
-                    .replace(/^##([1-7])$/, "double-sharp $1")
-                    .replace(/^b([1-7])$/, "flat $1")
-                    .replace(/^#([1-7])$/, "sharp $1"))
-                .filter(Boolean)
-                .join(" | ")
-        ).join(" || ");
-    }
-
-    // 3. Format Solfège Syllables
-    const LANG_SOLFEGE_MAPS = {
-        en: { do: "doh", di: "dee", ra: "rah", re: "ray", ri: "ree", me: "may", mi: "mee", fa: "fah", fi: "fee", se: "say", sol: "sohl", so: "sohl", si: "see", le: "lay", la: "lah", li: "lee", te: "tay", ti: "tee" },
-        es: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
-        fr: { do: "do", di: "di", ra: "ra", re: "ré", ri: "ri", me: "mé", mi: "mi", fa: "fa", fi: "fi", se: "sé", sol: "sol", so: "sol", si: "si", le: "lé", la: "la", li: "li", te: "té", ti: "ti" },
-        de: { do: "doh", di: "dih", ra: "rah", re: "reh", ri: "rih", me: "meh", mi: "mih", fa: "fah", fi: "fih", se: "seh", sol: "sohl", so: "sohl", si: "ssih", le: "leh", la: "lah", li: "lih", te: "teh", ti: "tih" },
-        it: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
-        pt: { do: "dó", di: "di", ra: "rá", re: "ré", ri: "ri", me: "mé", mi: "mi", fa: "fá", fi: "fi", se: "sé", sol: "sol", so: "sol", si: "si", le: "lé", la: "lá", li: "li", te: "té", ti: "ti" },
-        ja: { do: "ド", di: "ディ", ra: "ラ", re: "レ", ri: "リ", me: "メ", mi: "ミ", fa: "ファ", fi: "フィ", se: "セ", sol: "ソ", so: "ソ", si: "シ", le: "レ", la: "ラ", li: "リ", te: "テ", ti: "ティ" },
-        ko: { do: "도", di: "디", ra: "라", re: "레", ri: "리", me: "메", mi: "미", fa: "파", fi: "피", se: "세", sol: "솔", so: "솔", si: "시", le: "레", la: "라", li: "리", te: "테", ti: "티" },
-        zh: { do: "哆", di: "迪", ra: "拉", re: "来", ri: "里", me: "梅", mi: "咪", fa: "发", fi: "菲", se: "塞", sol: "唆", so: "唆", si: "西", le: "雷", la: "拉", li: "利", te: "泰", ti: "梯" }
+function getAdaptivePauses() {
+    const scale = LANG_CADENCE_SCALE[getActiveLangCode()] || 1.00;
+    const rawNote = Math.round(measuredSyllableMs * NOTE_PAUSE_RATIO * scale);
+    const rawCell = Math.round(measuredSyllableMs * CELL_PAUSE_RATIO * scale);
+    return {
+        note: Math.max(120, Math.min(280, rawNote)),
+        cell: Math.max(360, Math.min(680, rawCell))
     };
+}
 
-    function formatSolfegeForSpeech(seqStr) {
-        const activeLang = (document.documentElement.lang || "en").toLowerCase().split("-")[0];
-        const map = LANG_SOLFEGE_MAPS[activeLang] || LANG_SOLFEGE_MAPS.en;
-        const cells = seqStr.trim().split(/\s+/);
-        return cells.map(cell =>
-            cell.split("-")
-                .map(syl => {
-                    const clean = syl.trim();
-                    if (!clean) return "";
-                    return map[clean.toLowerCase()] || clean;
-                })
-                .filter(Boolean)
-                .join(" | ")
-        ).join(" || ");
-    }
+// 1. Format Note Names (semicolon for note pause, period for cell pause)
+function formatNotesForSpeech(notesStr) {
+    const isEn = getActiveLangCode() === "en";
+    const cells = notesStr.trim().split(/\s+/);
+    return cells.map(cell =>
+        cell.split("-")
+            .map(n => {
+                let s = n.trim()
+                    .replace(/^([A-G])(b#|#b)$/, "$1 natural")
+                    .replace(/^([A-G])bb$/, "$1 double-flat")
+                    .replace(/^([A-G])##$/, "$1 double-sharp")
+                    .replace(/^([A-G])b$/, "$1 flat")
+                    .replace(/^([A-G])#$/, "$1 sharp");
+                if (isEn) s = s.replace(/^A(\b)/, '"A"$1');
+                return s;
+            })
+            .filter(Boolean)
+            .join("; | ")
+    ).join(". || ");
+}
+
+// 2. Format Scale Degree Numbers
+function formatDegreesForSpeech(seqStr) {
+    const cells = seqStr.trim().split(/\s+/);
+    return cells.map(cell =>
+        cell.split("-")
+            .map(tok => tok.trim()
+                .replace(/^bb([1-7])$/, "double-flat $1")
+                .replace(/^##([1-7])$/, "double-sharp $1")
+                .replace(/^b([1-7])$/, "flat $1")
+                .replace(/^#([1-7])$/, "sharp $1"))
+            .filter(Boolean)
+            .join("; | ")
+    ).join(". || ");
+}
+
+// 3. Format Solfège Syllables across languages
+const LANG_SOLFEGE_MAPS = {
+    en: { do: "doh", di: "dee", ra: "rah", re: "ray", ri: "ree", me: "may", mi: "mee", fa: "fah", fi: "fee", se: "say", sol: "sohl", so: "sohl", si: "see", le: "lay", la: "lah", li: "lee", te: "tay", ti: "tee" },
+    es: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
+    fr: { do: "do", di: "di", ra: "ra", re: "ré", ri: "ri", me: "mé", mi: "mi", fa: "fa", fi: "fi", se: "sé", sol: "sol", so: "sol", si: "si", le: "lé", la: "la", li: "li", te: "té", ti: "ti" },
+    de: { do: "doh", di: "dih", ra: "rah", re: "reh", ri: "rih", me: "meh", mi: "mih", fa: "fah", fi: "fih", se: "seh", sol: "sohl", so: "sohl", si: "ssih", le: "leh", la: "lah", li: "lih", te: "teh", ti: "tih" },
+    it: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
+    pt: { do: "dó", di: "di", ra: "rá", re: "ré", ri: "ri", me: "mé", mi: "mi", fa: "fá", fi: "fi", se: "sé", sol: "sol", so: "sol", si: "si", le: "lé", la: "lá", li: "li", te: "té", ti: "ti" },
+    ja: { do: "ド", di: "ディ", ra: "ラ", re: "レ", ri: "リ", me: "メ", mi: "ミ", fa: "ファ", fi: "フィ", se: "セ", sol: "ソ", so: "ソ", si: "シ", le: "レ", la: "ラ", li: "リ", te: "テ", ti: "ティ" },
+    ko: { do: "도", di: "디", ra: "라", re: "레", ri: "리", me: "메", mi: "미", fa: "파", fi: "피", se: "세", sol: "솔", so: "솔", si: "시", le: "레", la: "라", li: "리", te: "테", ti: "티" },
+    zh: { do: "哆", di: "迪", ra: "拉", re: "来", ri: "里", me: "梅", mi: "咪", fa: "发", fi: "菲", se: "塞", sol: "唆", so: "唆", si: "西", le: "雷", la: "拉", li: "利", te: "泰", ti: "梯" },
+    ru: { do: "до", di: "ди", ra: "ра", re: "ре", ri: "ри", me: "ме", mi: "ми", fa: "фа", fi: "фи", se: "се", sol: "соль", so: "соль", si: "си", le: "ле", la: "ля", li: "ли", te: "те", ti: "ти" },
+    ar: { do: "دو", di: "دي", ra: "را", re: "ري", ri: "ري", me: "مي", mi: "مي", fa: "فا", fi: "في", se: "سي", sol: "صول", so: "صول", si: "سي", le: "لا", la: "لا", li: "لي", te: "تي", ti: "تي" },
+    hi: { do: "डो", di: "डी", ra: "रा", re: "रे", ri: "री", me: "मे", mi: "मी", fa: "फा", fi: "फी", se: "से", sol: "सोल", so: "सोल", si: "सी", le: "ले", la: "ला", li: "ली", te: "ते", ti: "ती" }
+};
+
+function formatSolfegeForSpeech(seqStr) {
+    const activeLang = getActiveLangCode();
+    const map = LANG_SOLFEGE_MAPS[activeLang] || LANG_SOLFEGE_MAPS.en;
+    const cells = seqStr.trim().split(/\s+/);
+    return cells.map(cell =>
+        cell.split("-")
+            .map(syl => {
+                const clean = syl.trim();
+                if (!clean) return "";
+                return map[clean.toLowerCase()] || clean;
+            })
+            .filter(Boolean)
+            .join("; | ")
+    ).join(". || ");
+}
 
     const DEG_WORDS = { 1: "root", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh" };
     function parseDegToken(tok) {
