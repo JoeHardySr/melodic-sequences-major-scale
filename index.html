@@ -18,7 +18,7 @@
   "bookEdition": "Complete Sheet Music Edition (Treble & Bass Clefs)",
   "copyrightYear": "2018",
   "datePublished": "2018-12-25",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-12",
   "inLanguage": "en",
   "isbn": "9798148263029",
   "url": "https://joehardysr.github.io/melodic-sequences-major-scale/",
@@ -5985,7 +5985,11 @@
         return cleaned.replace(/\s+/g, " ").trim();
     }
 
-        // 1. Format Note Names
+    // TINKER WITH THESE TWO NUMBERS (in milliseconds):
+    const NOTE_PAUSE_MS = 140; // Pause between individual notes within a cell
+    const CELL_PAUSE_MS = 400; // Pause between cells
+
+    // 1. Format Note Names
     function formatNotesForSpeech(notesStr) {
         const activeLang = (document.documentElement.lang || "en").toLowerCase();
         const isEn = activeLang.startsWith("en");
@@ -6003,7 +6007,7 @@
                     return s;
                 })
                 .filter(Boolean)
-                .join(", ")
+                .join(" | ")
         ).join(" || ");
     }
 
@@ -6018,11 +6022,11 @@
                     .replace(/^b([1-7])$/, "flat $1")
                     .replace(/^#([1-7])$/, "sharp $1"))
                 .filter(Boolean)
-                .join(", ")
+                .join(" | ")
         ).join(" || ");
     }
 
-    // 3. Format Solfège Syllables: commas within cells, semicolons between cells
+    // 3. Format Solfège Syllables
     const LANG_SOLFEGE_MAPS = {
         en: { do: "doh", di: "dee", ra: "rah", re: "ray", ri: "ree", me: "may", mi: "mee", fa: "fah", fi: "fee", se: "say", sol: "sohl", so: "sohl", si: "see", le: "lay", la: "lah", li: "lee", te: "tay", ti: "tee" },
         es: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
@@ -6043,11 +6047,10 @@
                 .map(syl => {
                     const clean = syl.trim();
                     if (!clean) return "";
-                    const word = map[clean.toLowerCase()] || clean;
-                    return word.charAt(0).toUpperCase() + word.slice(1);
+                    return map[clean.toLowerCase()] || clean;
                 })
                 .filter(Boolean)
-                .join(". ")
+                .join(" | ")
         ).join(" || ");
     }
 
