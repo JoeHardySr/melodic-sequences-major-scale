@@ -6103,11 +6103,11 @@
                 const dir2 = d2 >= 6 ? "lower" : "upper";
                 const articleSurround = dir1 === "upper" ? "an" : "a";
                 if (isAtEndOfCell) {
-                    clauses.push(`encloses the first note of the next cell with ${articleSurround} ${dir1}-to-${dir2} chromatic surround, and resolves to the first note of the next cell`);
+                    clauses.push(`encloses the first note of the next cell with ${articleSurround} ${dir1}-to-${dir2} chromatic surround, resolving to it`);
                     i += 2;
                 } else {
                     const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`encloses the ${targetWord} with ${articleSurround} ${dir1}-to-${dir2} chromatic surround, and lands on the ${targetWord}`);
+                    clauses.push(`encloses the ${targetWord} with ${articleSurround} ${dir1}-to-${dir2} chromatic surround, landing on the ${targetWord}`);
                     prevDeg = targetT.deg;
                     i += 3;
                 }
@@ -6120,11 +6120,11 @@
                 const dir = diff >= 6 ? "lower" : "upper";
                 const articleNeighbor = dir === "upper" ? "an" : "a";
                 if (isAtEndOfCell) {
-                    clauses.push(`approaches the first note of the next cell via ${articleNeighbor} ${dir} chromatic neighbor, and resolves to the first note of the next cell`);
+                    clauses.push(`approaches the first note of the next cell via ${articleNeighbor} ${dir} chromatic neighbor, resolving to it`);
                     i += 1;
                 } else {
                     const targetWord = DEG_WORDS[targetT.deg];
-                    clauses.push(`approaches the ${targetWord} via ${articleNeighbor} ${dir} chromatic neighbor, and lands on the ${targetWord}`);
+                    clauses.push(`approaches the ${targetWord} via ${articleNeighbor} ${dir} chromatic neighbor, landing on the ${targetWord}`);
                     prevDeg = targetT.deg;
                     i += 2;
                 }
@@ -6140,14 +6140,17 @@
             else dirMove = (prevDeg === 1 && cur.deg >= 6) ? "down" : (prevDeg === 7 && cur.deg === 1) ? "up" : (cur.deg < prevDeg ? "down" : "up");
 
             if (cur.deg === 1 && i === tokens.length - 1) {
-                clauses.push(`then ${verb} ${dirMove} to the root`);
+                clauses.push(`${verb} ${dirMove} to the root`);
             } else {
                 clauses.push(`${verb} ${dirMove} to the ${DEG_WORDS[cur.deg]}`);
                 prevDeg = cur.deg;
             }
             i++;
         }
-        return clauses.join(", ") + ".";
+
+        if (clauses.length === 1) return clauses[0] + ".";
+        if (clauses.length === 2) return `${clauses[0]} and ${clauses[1]}.`;
+        return `${clauses.slice(0, -1).join(", ")}, and ${clauses[clauses.length - 1]}.`;
     }
 
     function explainFormulaNaturally(formulaLineText) {
