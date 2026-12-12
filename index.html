@@ -5985,7 +5985,7 @@
                 .replace(/\bmovable[- ]do\b/gi, "movable dough")
                 .replace(/\bsolf(?:è|e|&egrave;)ge\b/gi, "soul fedge");
         }
-        return cleaned.replace(/\s+/g, " ").trim();
+        return cleaned.replace(/[ \t]+/g, " ").trim();
     }
 
     // Ratio-scaled pause table anchored to English ideal (120ms note / 360ms cell)
