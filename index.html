@@ -6616,10 +6616,16 @@
             if (!sr.dataset.enText) sr.dataset.enText = sr.textContent;
             if (isEn) {
                 sr.textContent = sr.dataset.enText;
-            } else if (vis.textContent.toLowerCase().includes("solf")) {
-                sr.textContent = vis.textContent.replace(/[()]/g, "");
             } else {
-                sr.textContent = vis.textContent.trim().split(/\s+/).map(c => c.split("-").join(". ")).join("; ") + ".";
+                const strong = vis.querySelector("strong");
+                const solfSpan = vis.querySelectorAll(".notranslate")[1];
+                if (strong && solfSpan) {
+                    const labelClean = strong.textContent.replace(/[()]/g, "").trim();
+                    const seqClean = solfSpan.textContent.trim().split(/\s+/).map(c => c.split("-").join(". ")).join("; ");
+                    sr.textContent = `${labelClean} ${seqClean}.`;
+                } else {
+                    sr.textContent = vis.textContent.replace(/[()]/g, "");
+                }
             }
         });
     }
