@@ -6275,7 +6275,8 @@ function formatSolfegeForSpeech(seqStr) {
             }
             const seg = segments[idx++];
             const utterance = new SpeechSynthesisUtterance(seg.text);
-            utterance.lang = document.documentElement.lang || "en-US";
+            const activeCode = getActiveLangCode();
+            utterance.lang = activeCode === "en" ? "en-US" : activeCode;
 
             let startTime = 0;
             utterance.onstart = () => {
