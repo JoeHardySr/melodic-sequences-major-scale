@@ -5935,5 +5935,788 @@
             <img class="cover-img" src="images/ms1backcover.png" alt="Melodic Sequences (Volume 1): The Major Scale Back Cover" style="width:100%; max-width:100%; height:auto; display:block; margin:0 auto;" onerror="this.parentElement.parentElement.style.display='none'">
         </a>
     </div>
+
+<script>
+(function () {
+    "use strict";
+    const KEYS = [
+        { label: "Cb Major", param: "Cb", tonicMidi: 71, tonicLetter: 0, tonicAcc: -1, useFlats: true },
+        { label: "B Major", param: "B", tonicMidi: 71, tonicLetter: 6, tonicAcc: 0, useFlats: false },
+        { label: "Bb Major", param: "Bb", tonicMidi: 70, tonicLetter: 6, tonicAcc: -1, useFlats: true },
+        { label: "A Major", param: "A", tonicMidi: 69, tonicLetter: 5, tonicAcc: 0, useFlats: false },
+        { label: "Ab Major", param: "Ab", tonicMidi: 68, tonicLetter: 5, tonicAcc: -1, useFlats: true },
+        { label: "G Major", param: "G", tonicMidi: 67, tonicLetter: 4, tonicAcc: 0, useFlats: false },
+        { label: "Gb Major", param: "Gb", tonicMidi: 66, tonicLetter: 4, tonicAcc: -1, useFlats: true },
+        { label: "F# Major", param: "Fs", tonicMidi: 66, tonicLetter: 3, tonicAcc: 1, useFlats: false },
+        { label: "F Major", param: "F", tonicMidi: 65, tonicLetter: 3, tonicAcc: 0, useFlats: true },
+        { label: "E Major", param: "E", tonicMidi: 64, tonicLetter: 2, tonicAcc: 0, useFlats: false },
+        { label: "Eb Major", param: "Eb", tonicMidi: 63, tonicLetter: 2, tonicAcc: -1, useFlats: true },
+        { label: "D Major", param: "D", tonicMidi: 62, tonicLetter: 1, tonicAcc: 0, useFlats: false },
+        { label: "Db Major", param: "Db", tonicMidi: 61, tonicLetter: 1, tonicAcc: -1, useFlats: true },
+        { label: "C# Major", param: "Cs", tonicMidi: 61, tonicLetter: 0, tonicAcc: 1, useFlats: false },
+        { label: "C Major (Original)", param: "C", tonicMidi: 60, tonicLetter: 0, tonicAcc: 0, useFlats: false }
+    ];
+    const DEFAULT_KEY = KEYS.find(k => k.param === "C");
+    const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+    const NATURAL_PC = new Array(0, 2, 4, 5, 7, 9, 11);
+    const MAJOR_OFFSETS = new Array(0, 2, 4, 5, 7, 9, 11);
+
+    let audioCtx = null;
+
+    // Polyphonic music synthesizer (allows simultaneous ascending + mirror layering)
+    function playTone(freq, startTime, durationSec) {
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = "triangle"; osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.001, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.22, startTime + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + durationSec * 0.92);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(startTime); osc.stop(startTime + durationSec);
+    }
+    function playSequence(baseMidis, semitoneShift, bpm, btn) {
+        if (btn._timers && btn._timers.length) {
+            btn._timers.forEach(clearTimeout);
+            btn._timers = [];
+            btn.classList.remove("is-playing");
+            btn.textContent = btn.dataset.defaultLabel;
+            return;
+        }
+        if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; audioCtx = new Ctx(); }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const midis = (baseMidis || []).map(m => m + (semitoneShift - 60));
+        if (!midis.length) return;
+        const stepSec = 60 / bpm / 2, now = audioCtx.currentTime + 0.04;
+        btn.classList.add("is-playing"); btn.textContent = "■ Stop";
+        btn._timers = [];
+        midis.forEach((midi, i) => playTone(440 * Math.pow(2, (midi - 69) / 12), now + i * stepSec, stepSec * 0.95));
+        btn._timers.push(setTimeout(() => {
+            btn._timers = [];
+            btn.classList.remove("is-playing");
+            btn.textContent = btn.dataset.defaultLabel;
+        }, (midis.length * stepSec + 0.1) * 1000));
+    }
+
+    // Strict letter-preserving enharmonic transposition (cancels b# / #b to natural)
+    function transposeNoteStrict(token, keyObj) {
+        if (keyObj.tonicMidi === 60) return token;
+        const m = token.match(/^([A-G])(bb|##|b#|#b|b|#)?$/);
+        if (!m) return token;
+        const origLetterIdx = LETTERS.indexOf(m[1]);
+        const origAccStr = m[2] || "";
+        const origAcc = origAccStr === "#" ? 1 : origAccStr === "##" ? 2 : origAccStr === "b" ? -1 : origAccStr === "bb" ? -2 : 0;
+        const origPc = (NATURAL_PC[origLetterIdx] + origAcc + 12) % 12;
+        const targetPc = (origPc + (keyObj.tonicMidi - 60) + 12) % 12;
+        const targetLetterIdx = (origLetterIdx + keyObj.tonicLetter) % 7;
+        const naturalTargetPc = NATURAL_PC[targetLetterIdx];
+        let diff = (targetPc - naturalTargetPc + 12) % 12;
+        if (diff > 6) diff -= 12;
+        const accSuffix = diff === 1 ? "#" : diff === 2 ? "##" : diff === -1 ? "b" : diff === -2 ? "bb" : "";
+        return LETTERS[targetLetterIdx] + accSuffix;
+    }
+
+    function transposeText(rawText, keyObj) {
+        if (keyObj.tonicMidi === 60) return rawText;
+        return rawText.replace(/\b([A-G](?:bb|##|b#|#b|b|#)?)\b/g, (match) => transposeNoteStrict(match, keyObj));
+    }
+
+    // Clean prose for TTS
+    function cleanProseForSpeech(text) {
+        const activeLang = (document.documentElement.lang || "en").toLowerCase();
+        const isEn = activeLang.startsWith("en");
+        const numMap = { "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight" };
+        let cleaned = text
+            .replace(/\b([1-8])-note\b/gi, (_, n) => `${numMap[n] || n} note`)
+            .replace(/\b(one|two|three|four|five|six|seven|eight|[1-8])-(?=\s|,|and\b|or\b)/gi, (_, w) => `${numMap[w.toLowerCase()] || w}`)
+            .replace(/\bchord-tone(s?)\b/gi, "chord tone$1");
+        if (isEn) {
+            cleaned = cleaned
+                .replace(/\bhow to use this book\b/gi, "How to use this book")
+                .replace(/\binstrument\s+especially\b/gi, "instrument, especially")
+                .replace(/\bmovable[- ]do\b/gi, "movable dough")
+                .replace(/\bsolf(?:è|e|&egrave;)ge\b/gi, "soul fedge");
+        }
+        return cleaned.replace(/[ \t]+/g, " ").trim();
+    }
+
+// Percentage-based adaptive cell pause anchored to standard English TTS baseline (360ms cell at ~230ms/syllable)
+const CELL_PAUSE_RATIO = 360 / 230;
+let measuredSyllableMs = 230;
+
+function getActiveLangCode() {
+    const gtCombo = document.querySelector(".goog-te-combo");
+    const rawLang = (gtCombo && gtCombo.value) ? gtCombo.value : (document.documentElement.lang || "en");
+    return rawLang.toLowerCase().split("-")[0];
+}
+
+const LANG_CADENCE_SCALE = {
+    en: 1.00, de: 1.02, fr: 1.12, es: 1.15, it: 1.15, pt: 1.12, ja: 1.18, ko: 1.15, zh: 1.10, ru: 1.05, ar: 1.08, hi: 1.08
+};
+
+function getAdaptivePauses() {
+    const scale = LANG_CADENCE_SCALE[getActiveLangCode()] || 1.00;
+    const rawCell = Math.round(measuredSyllableMs * CELL_PAUSE_RATIO * scale);
+    return {
+        cell: Math.max(360, Math.min(680, rawCell))
+    };
+}
+
+// 1. Format Note Names (semicolon for note pause, period for cell pause)
+function formatNotesForSpeech(notesStr) {
+    const isEn = getActiveLangCode() === "en";
+    const cells = notesStr.trim().split(/\s+/);
+    return cells.map(cell =>
+        cell.split("-")
+            .map(n => {
+                let s = n.trim()
+                    .replace(/^([A-G])(b#|#b)$/, "$1 natural")
+                    .replace(/^([A-G])bb$/, "$1 double-flat")
+                    .replace(/^([A-G])##$/, "$1 double-sharp")
+                    .replace(/^([A-G])b$/, "$1 flat")
+                    .replace(/^([A-G])#$/, "$1 sharp");
+                if (isEn) s = s.replace(/^A(\b)/, '"A"$1');
+                return s;
+            })
+            .filter(Boolean)
+            .join(", ")
+    ).join("; || ");
+}
+
+// 2. Format Scale Degree Numbers
+function formatDegreesForSpeech(seqStr) {
+    const cells = seqStr.trim().split(/\s+/);
+    return cells.map(cell =>
+        cell.split("-")
+            .map(tok => tok.trim()
+                .replace(/^bb([1-7])$/, "double-flat $1")
+                .replace(/^##([1-7])$/, "double-sharp $1")
+                .replace(/^b([1-7])$/, "flat $1")
+                .replace(/^#([1-7])$/, "sharp $1"))
+            .filter(Boolean)
+            .join(", ")
+    ).join("; || ");
+}
+
+// 3. Format Solfège Syllables across languages
+const LANG_SOLFEGE_MAPS = {
+    en: { do: "doh", di: "dee", ra: "rah", re: "ray", ri: "ree", me: "may", mi: "mee", fa: "fah", fi: "fee", se: "say", sol: "sohl", so: "sohl", si: "see", le: "lay", la: "lah", li: "lee", te: "tay", ti: "tee" },
+    es: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
+    fr: { do: "do", di: "di", ra: "ra", re: "ré", ri: "ri", me: "mé", mi: "mi", fa: "fa", fi: "fi", se: "sé", sol: "sol", so: "sol", si: "si", le: "lé", la: "la", li: "li", te: "té", ti: "ti" },
+    de: { do: "doh", di: "dih", ra: "rah", re: "reh", ri: "rih", me: "meh", mi: "mih", fa: "fah", fi: "fih", se: "seh", sol: "sohl", so: "sohl", si: "ssih", le: "leh", la: "lah", li: "lih", te: "teh", ti: "tih" },
+    it: { do: "do", di: "di", ra: "ra", re: "re", ri: "ri", me: "me", mi: "mi", fa: "fa", fi: "fi", se: "se", sol: "sol", so: "sol", si: "si", le: "le", la: "la", li: "li", te: "te", ti: "ti" },
+    pt: { do: "dó", di: "di", ra: "rá", re: "ré", ri: "ri", me: "mé", mi: "mi", fa: "fá", fi: "fi", se: "sé", sol: "sol", so: "sol", si: "si", le: "lé", la: "lá", li: "li", te: "té", ti: "ti" },
+    ja: { do: "ド", di: "ディ", ra: "ラ", re: "レ", ri: "リ", me: "メ", mi: "ミ", fa: "ファ", fi: "フィ", se: "セ", sol: "ソ", so: "ソ", si: "シ", le: "レ", la: "ラ", li: "リ", te: "テ", ti: "ティ" },
+    ko: { do: "도", di: "디", ra: "라", re: "레", ri: "리", me: "메", mi: "미", fa: "파", fi: "피", se: "세", sol: "솔", so: "솔", si: "시", le: "레", la: "라", li: "리", te: "테", ti: "티" },
+    zh: { do: "哆", di: "迪", ra: "拉", re: "来", ri: "里", me: "梅", mi: "咪", fa: "发", fi: "菲", se: "塞", sol: "唆", so: "唆", si: "西", le: "雷", la: "拉", li: "利", te: "泰", ti: "梯" },
+    ru: { do: "до", di: "ди", ra: "ра", re: "ре", ri: "ри", me: "ме", mi: "ми", fa: "фа", fi: "фи", se: "се", sol: "соль", so: "соль", si: "си", le: "ле", la: "ля", li: "ли", te: "те", ti: "ти" },
+    ar: { do: "دو", di: "دي", ra: "را", re: "ري", ri: "ري", me: "مي", mi: "مي", fa: "فا", fi: "في", se: "سي", sol: "صول", so: "صول", si: "سي", le: "لا", la: "لا", li: "لي", te: "تي", ti: "تي" },
+    hi: { do: "डो", di: "डी", ra: "रा", re: "रे", ri: "री", me: "मे", mi: "मी", fa: "फा", fi: "फी", se: "से", sol: "सोल", so: "सोल", si: "सी", le: "ले", la: "ला", li: "ली", te: "ते", ti: "ती" }
+};
+
+function formatSolfegeForSpeech(seqStr) {
+    const activeLang = getActiveLangCode();
+    const map = LANG_SOLFEGE_MAPS[activeLang] || LANG_SOLFEGE_MAPS.en;
+    const cells = seqStr.trim().split(/\s+/);
+    return cells.map(cell =>
+        cell.split("-")
+            .map(syl => {
+                const clean = syl.trim();
+                if (!clean) return "";
+                return map[clean.toLowerCase()] || clean;
+            })
+            .filter(Boolean)
+            .join(", ")
+    ).join("; || ");
+}
+
+    const DEG_WORDS = { 1: "root", 2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh" };
+    function parseDegToken(tok) {
+        const cleanTok = tok.replace(/[^#b1-7]/g, "").trim();
+        const m = cleanTok.match(/^(bb|##|b|#)?([1-7])$/);
+        if (!m) return null;
+        const accStr = m[1] || "";
+        const deg = parseInt(m[2], 10);
+        const acc = accStr === "#" ? 1 : accStr === "##" ? 2 : accStr === "b" ? -1 : accStr === "bb" ? -2 : 0;
+        const semi = (MAJOR_OFFSETS[deg - 1] + acc + 12) % 12;
+        return { raw: cleanTok, acc, deg, semi };
+    }
+
+    // Unified jazz/theory narration for ALL 184 exercises (Sections 1–20)
+    function explainMelodicCell(formulaCell, vecSteps) {
+        const tokens = formulaCell.split("-").map(parseDegToken).filter(Boolean);
+        if (!tokens.length) return "";
+        const clauses = [];
+        let i = 0;
+        let prevDeg = 1;
+        while (i < tokens.length) {
+            const cur = tokens[i];
+            if (i === 0 && cur.acc === 0) {
+                clauses.push(cur.deg === 1 ? "This sequence begins on the root" : `This sequence begins on the ${DEG_WORDS[cur.deg]}`);
+                prevDeg = cur.deg;
+                i++;
+                continue;
+            }
+            if (i + 1 < tokens.length && tokens[i].acc !== 0 && tokens[i + 1].acc !== 0) {
+                const n1 = tokens[i], n2 = tokens[i + 1];
+                const isAtEndOfCell = (i + 2 >= tokens.length);
+                const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 2];
+                const d1 = (n1.semi - targetT.semi + 12) % 12;
+                const d2 = (n2.semi - targetT.semi + 12) % 12;
+                const dir1 = d1 >= 6 ? "lower" : "upper";
+                const dir2 = d2 >= 6 ? "lower" : "upper";
+                const articleSurround = dir1 === "upper" ? "an" : "a";
+                if (isAtEndOfCell) {
+                    clauses.push(`encloses the first note of the next cell with ${articleSurround} ${dir1}-to-${dir2} chromatic surround, resolving to it`);
+                    i += 2;
+                } else {
+                    const targetWord = DEG_WORDS[targetT.deg];
+                    clauses.push(`encloses the ${targetWord} with ${articleSurround} ${dir1}-to-${dir2} chromatic surround, landing on the ${targetWord}`);
+                    prevDeg = targetT.deg;
+                    i += 3;
+                }
+                continue;
+            }
+            if (cur.acc !== 0) {
+                const isAtEndOfCell = (i + 1 >= tokens.length);
+                const targetT = isAtEndOfCell ? { deg: 2, acc: 0, semi: 2 } : tokens[i + 1];
+                const diff = (cur.semi - targetT.semi + 12) % 12;
+                const dir = diff >= 6 ? "lower" : "upper";
+                const articleNeighbor = dir === "upper" ? "an" : "a";
+                if (isAtEndOfCell) {
+                    clauses.push(`approaches the first note of the next cell via ${articleNeighbor} ${dir} chromatic neighbor, resolving to it`);
+                    i += 1;
+                } else {
+                    const targetWord = DEG_WORDS[targetT.deg];
+                    clauses.push(`approaches the ${targetWord} via ${articleNeighbor} ${dir} chromatic neighbor, landing on the ${targetWord}`);
+                    prevDeg = targetT.deg;
+                    i += 2;
+                }
+                continue;
+            }
+            const vecToken = (vecSteps[i - 1] || "").toUpperCase();
+            if (vecToken.startsWith("1")) {
+                const chromDir = vecToken.endsWith("D") ? "descends" : "ascends";
+                clauses.push(`chromatically ${chromDir} by half step`);
+                prevDeg = cur.deg;
+                i++;
+                continue;
+            }
+            const isStep = vecToken.startsWith("2") || (!vecToken && ((Math.abs(cur.deg - prevDeg) === 1) || (prevDeg === 1 && cur.deg === 7) || (prevDeg === 7 && cur.deg === 1)));
+            const verb = isStep ? "steps" : "leaps";
+
+            let dirMove = "up";
+            if (vecToken.endsWith("D")) dirMove = "down";
+            else if (vecToken.endsWith("U")) dirMove = "up";
+            else dirMove = (prevDeg === 1 && cur.deg >= 6) ? "down" : (prevDeg === 7 && cur.deg === 1) ? "up" : (cur.deg < prevDeg ? "down" : "up");
+
+            if (cur.deg === 1 && i === tokens.length - 1) {
+                clauses.push(`${verb} ${dirMove} to the root`);
+            } else {
+                clauses.push(`${verb} ${dirMove} to the ${DEG_WORDS[cur.deg]}`);
+                prevDeg = cur.deg;
+            }
+            i++;
+        }
+
+        if (clauses.length === 1) return clauses[0] + ".";
+        if (clauses.length === 2) return `${clauses[0]} and ${clauses[1]}.`;
+        return `${clauses.slice(0, -1).join(", ")}, and ${clauses[clauses.length - 1]}.`;
+    }
+
+    function explainFormulaNaturally(formulaLineText) {
+        const clean = formulaLineText.replace(/^Formula\s*&?\s*Interval Vector:\s*/i, "").trim();
+        const vecMatch = clean.match(/\[([^\]]+)\]/);
+        const formulaPart = clean.replace(/\[[^\]]+\]/, "").trim();
+        const vecSteps = vecMatch ? vecMatch[1].split("-").map(s => s.trim()) : [];
+        return explainMelodicCell(formulaPart, vecSteps);
+    }
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedKeyParam = (urlParams.get("key") || "C").toLowerCase();
+    let currentKey = KEYS.find(k => k.param.toLowerCase() === requestedKeyParam) || DEFAULT_KEY;
+    const allSelects = [], noteTargets = [];
+
+    function applyGlobalKey(newKey, updateUrl) {
+        currentKey = newKey;
+        allSelects.forEach(sel => { sel.value = newKey.param; });
+        noteTargets.forEach(item => {
+            item.labelEl.textContent = newKey.tonicMidi === 60 ? "Full Ascending Sequence (C Major Notes):" : `Full Ascending Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
+            item.textNode.nodeValue = " " + transposeText(item.originalText, newKey);
+            if (item.descLabelEl && item.descTextNode) {
+                item.descLabelEl.textContent = newKey.tonicMidi === 60 ? "Descending Mirror Sequence (C Major Notes):" : `Descending Mirror Sequence (${newKey.label.replace(" (Original)", "")} Notes):`;
+                item.descTextNode.nodeValue = " " + transposeText(item.descOriginalText, newKey);
+            }
+        });
+        if (updateUrl && window.history && window.history.replaceState) {
+            const url = new URL(window.location.href);
+            if (newKey.tonicMidi === 60) url.searchParams.delete("key");
+            else url.searchParams.set("key", newKey.param);
+            window.history.replaceState(null, "", url.toString());
+        }
+    }
+
+    let isReading = false, activeReadBtn = null, readTimer = null;
+    function stopReading() {
+        if (readTimer) { clearTimeout(readTimer); readTimer = null; }
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        isReading = false;
+        if (activeReadBtn) {
+            activeReadBtn.classList.remove("is-playing");
+            activeReadBtn.textContent = activeReadBtn.dataset.defaultLabel;
+            activeReadBtn = null;
+        }
+    }
+    function speakText(text, btn) {
+        if (!("speechSynthesis" in window)) {
+            alert("Read Aloud is not supported in this browser.");
+            return;
+        }
+        if (isReading && activeReadBtn === btn) {
+            stopReading();
+            return;
+        }
+        stopReading();
+
+        const segments = [];
+        const cellParts = text.split(/\s*\|\|\s*/);
+        cellParts.forEach((cellPart, cIdx) => {
+            const noteParts = cellPart.split(/\s*\|\s*/);
+            noteParts.forEach((notePart, nIdx) => {
+                const cleaned = cleanProseForSpeech(notePart);
+                if (!cleaned) return;
+                const isLastNoteInCell = (nIdx === noteParts.length - 1);
+                const isLastCell = (cIdx === cellParts.length - 1);
+                const pauseType = isLastCell && isLastNoteInCell ? "none" : (isLastNoteInCell ? "cell" : "note");
+
+                // Auto-chunk long prose (TOC, Intro, Full Sample) into mobile-safe pieces (< 220 chars) — NOT on colons (:)
+                const subChunks = (cleaned.length > 220 || cleaned.includes("\n"))
+                    ? cleaned.split(/(?<=[.!?;])\s+|\n+/).reduce((acc, part) => {
+                        const trimmed = part.trim();
+                        if (!trimmed) return acc;
+                        if (trimmed.length <= 220) {
+                            acc.push(trimmed);
+                        } else {
+                            const words = trimmed.split(/\s+/);
+                            let line = "";
+                            words.forEach(w => {
+                                if ((line + " " + w).trim().length > 200) {
+                                    acc.push(line.trim());
+                                    line = w;
+                                } else {
+                                    line = (line + " " + w).trim();
+                                }
+                            });
+                            if (line) acc.push(line);
+                        }
+                        return acc;
+                    }, [])
+                    : [cleaned];
+
+                subChunks.forEach((chunk, sIdx) => {
+                    const isLastSub = (sIdx === subChunks.length - 1);
+                    segments.push({ text: chunk, pauseType: isLastSub ? pauseType : "sub" });
+                });
+            });
+        });
+        if (!segments.length) return;
+
+        isReading = true;
+        activeReadBtn = btn;
+        btn.classList.add("is-playing");
+        btn.textContent = "■ Stop";
+
+        let idx = 0;
+        const speakNext = () => {
+            if (!isReading || idx >= segments.length) {
+                stopReading();
+                return;
+            }
+            const seg = segments[idx++];
+            const utterance = new SpeechSynthesisUtterance(seg.text);
+            const activeCode = getActiveLangCode();
+            utterance.lang = activeCode === "en" ? "en-US" : activeCode;
+
+            let startTime = 0;
+            utterance.onstart = () => {
+                startTime = performance.now();
+            };
+            utterance.onend = () => {
+                if (!isReading) return;
+                if (startTime > 0 && seg.text.length > 15) {
+                    const elapsed = performance.now() - startTime;
+                    const estSyllables = Math.max(1, seg.text.split(/\s+/).length * 1.4);
+                    const liveMsPerSyl = Math.max(140, Math.min(360, elapsed / estSyllables));
+                    measuredSyllableMs = Math.round(measuredSyllableMs * 0.4 + liveMsPerSyl * 0.6);
+                }
+                if (idx < segments.length) {
+                    const pauses = getAdaptivePauses();
+                    const waitMs = seg.pauseType === "cell" ? pauses.cell
+                                 : seg.pauseType === "note" ? pauses.note
+                                 : 80;
+                    readTimer = setTimeout(speakNext, waitMs);
+                } else {
+                    stopReading();
+                }
+            };
+            utterance.onerror = stopReading;
+            window.speechSynthesis.resume();
+            window.speechSynthesis.speak(utterance);
+        };
+        speakNext();
+    }
+    window.addEventListener("beforeunload", stopReading);
+
+    function createInlineReadBtn(label, getTextFn) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "web-audio-btn";
+        btn.style.marginLeft = "8px";
+        btn.style.verticalAlign = "middle";
+        btn.dataset.defaultLabel = label;
+        btn.textContent = label;
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            speakText(getTextFn(), btn);
+        });
+        return btn;
+    }
+
+    function buildExerciseNarration(exEl) {
+        const imgEl = exEl.querySelector(".notation-img");
+        if (!imgEl) {
+            return "";
+        }
+        const desc = exEl.querySelector(".exercise-desc")?.textContent.replace(/\s+/g, " ").trim() || "";
+        const altMatch = (imgEl.getAttribute("alt") || "").match(/Exercise \d+:\s*([^\]]+\])/);
+        let formulaRaw = altMatch ? altMatch[1].trim() : "";
+
+        let ascDegRaw = "", descDegRaw = "", ascSolfRaw = "", descSolfRaw = "", ascRaw = "", descRaw = "";
+        exEl.querySelectorAll("li").forEach(li => {
+            const strong = li.querySelector("strong");
+            if (!strong) return;
+            const lbl = strong.textContent.trim();
+            const clone = li.cloneNode(true);
+            clone.querySelectorAll(".sr-only").forEach(el => el.remove());
+            const val = clone.textContent.replace(lbl, "").trim();
+            if (!formulaRaw && lbl.includes("Formula")) formulaRaw = val;
+            else if (lbl.includes("Scale Degrees") && lbl.includes("Ascending")) ascDegRaw = val;
+            else if (lbl.includes("Scale Degrees") && lbl.includes("Descending")) descDegRaw = val;
+            else if (lbl.includes("Solf") && lbl.includes("Ascending")) ascSolfRaw = val;
+            else if (lbl.includes("Solf") && lbl.includes("Descending")) descSolfRaw = val;
+            else if (lbl.includes("Full Ascending Sequence") && lbl.includes("Notes")) ascRaw = val;
+            else if (lbl.includes("Descending Mirror Sequence") && lbl.includes("Notes")) descRaw = val;
+        });
+
+        const parts = [desc];
+        if (formulaRaw) parts.push(explainFormulaNaturally(formulaRaw));
+        const keyDisplay = currentKey.label
+            .replace(" (Original)", "")
+            .replace(/^([A-G])#/, "$1 sharp")
+            .replace(/^([A-G])b/, "$1 flat")
+            .replace(/^A(\b)/, '"A"$1');
+
+        const LANG_LABELS = {
+            en: { ascDeg: "The full ascending sequence in scale degrees is", ascSolf: "In movable dough soul fedge, the ascending sequence is", ascNotes: `In ${keyDisplay}, the full ascending notes are`, descDeg: "For the descending mirror, the scale degrees are", descSolf: "In movable dough soul fedge, the descending mirror is", descNotes: `In ${keyDisplay}, the descending mirror notes are` },
+            es: { ascDeg: "La secuencia ascendente en grados de la escala es", ascSolf: "En solfeo móvil, la secuencia ascendente es", ascNotes: `En ${keyDisplay}, las notas ascendentes son`, descDeg: "Para el espejo descendente, los grados de la escala son", descSolf: "En solfeo móvil, el espejo descendente es", descNotes: `En ${keyDisplay}, las notas descendentes son` },
+            fr: { ascDeg: "La séquence ascendante en degrés de la gamme est", ascSolf: "En solfège mobile, la séquence ascendante est", ascNotes: `En ${keyDisplay}, les notes ascendantes sont`, descDeg: "Pour le miroir descendant, les degrés de la gamme sont", descSolf: "En solfège mobile, le miroir descendant est", descNotes: `En ${keyDisplay}, les notes descendantes sont` },
+            de: { ascDeg: "Die aufsteigende Sequenz in Tonleiterstufen ist", ascSolf: "Im beweglichen Solfège ist die aufsteigende Sequenz", ascNotes: `In ${keyDisplay} sind die aufsteigenden Noten`, descDeg: "Für die absteigende Spiegelung sind die Tonleiterstufen", descSolf: "Im beweglichen Solfège ist die absteigende Spiegelung", descNotes: `In ${keyDisplay} sind die absteigenden Noten` },
+            it: { ascDeg: "La sequenza ascendente nei gradi della scala è", ascSolf: "Nel solfeggio mobile, la sequenza ascendente è", ascNotes: `In ${keyDisplay}, le note ascendenti sono`, descDeg: "Per lo specchio discendente, i gradi della scala sono", descSolf: "Nel solfeggio mobile, lo specchio discendente è", descNotes: `In ${keyDisplay}, le note discendenti sono` },
+            pt: { ascDeg: "A sequência ascendente nos graus da escala é", ascSolf: "No solfejo móvel, a sequência ascendente é", ascNotes: `Em ${keyDisplay}, as notas ascendentes são`, descDeg: "Para o espelho descendente, os graus da escala são", descSolf: "No solfejo móvel, o espelho descendente é", descNotes: `Em ${keyDisplay}, as notas descendentes são` },
+            ja: { ascDeg: "上行シークエンスのスケール度数は", ascSolf: "移動ドのソルフェージュでの上行シークエンスは", ascNotes: `${keyDisplay}での上行音名は`, descDeg: "下行ミラーのスケール度数は", descSolf: "移動ドのソルフェージュでの下行ミラーは", descNotes: `${keyDisplay}での下行音名は` },
+            ko: { ascDeg: "상행 시퀀스의 음계 도수는", ascSolf: "이동도 솔페주에서 상행 시퀀스는", ascNotes: `${keyDisplay}의 상행 음이름은`, descDeg: "하행 미러의 음계 도수는", descSolf: "이동도 솔페주에서 하행 미러는", descNotes: `${keyDisplay}의 하행 음이름은` },
+            zh: { ascDeg: "上行模进的音阶级数是", ascSolf: "首调唱名法的上行模进是", ascNotes: `在${keyDisplay}中，上行音名是`, descDeg: "下行镜像的音阶级数是", descSolf: "首调唱名法的下行镜像是", descNotes: `在${keyDisplay}中，下行音名是` }
+        };
+        const langCode = getActiveLangCode();
+        const t = LANG_LABELS[langCode] || LANG_LABELS.en;
+
+        if (ascDegRaw) parts.push(`${t.ascDeg} ${formatDegreesForSpeech(ascDegRaw)}.`);
+        if (ascSolfRaw) parts.push(`${t.ascSolf} ${formatSolfegeForSpeech(ascSolfRaw)}.`);
+        if (ascRaw) parts.push(`${t.ascNotes} ${formatNotesForSpeech(ascRaw)} ||`);
+        if (descDegRaw) parts.push(`${t.descDeg} ${formatDegreesForSpeech(descDegRaw)}.`);
+        if (descSolfRaw) parts.push(`${t.descSolf} ${formatSolfegeForSpeech(descSolfRaw)}.`);
+        if (descRaw) parts.push(`${t.descNotes} ${formatNotesForSpeech(descRaw)}.`);
+
+        return parts.filter(Boolean).join(" ");
+    }
+
+    const sectionHeadings = Array.from(document.querySelectorAll("h2")).filter(h => /^Section\s+\d+\b/i.test(h.textContent.trim()));
+    const allSectionDetails = [];
+    sectionHeadings.forEach((h2, idx) => {
+        const details = document.createElement("details");
+        details.className = "sec-details";
+        if (idx === 0 || idx === sectionHeadings.length - 1) details.open = true;
+        const summary = document.createElement("summary");
+        summary.className = "sec-summary";
+        const sub = h2.nextElementSibling && h2.nextElementSibling.classList.contains("section-subtitle") ? h2.nextElementSibling : null;
+
+        const secReadBtn = createInlineReadBtn("🔊 Read Section", () => {
+            const secParts = [h2.textContent.replace(/🔊.*$/, "").trim()];
+            if (sub) secParts.push(sub.textContent.trim());
+            details.querySelectorAll(".exercise").forEach(ex => {
+                secParts.push(buildExerciseNarration(ex));
+            });
+            return secParts.join(". ");
+        });
+        h2.appendChild(secReadBtn);
+
+        const hint = document.createElement("span");
+        hint.className = "sec-toggle-hint";
+        hint.textContent = details.open ? "▼ Hide Section Exercises" : "▶ Show Section Exercises (Saves Data Until Opened)";
+        details.addEventListener("toggle", () => {
+            hint.textContent = details.open ? "▼ Hide Section Exercises" : "▶ Show Section Exercises (Saves Data Until Opened)";
+        });
+        h2.parentNode.insertBefore(details, h2);
+        summary.appendChild(h2);
+        if (sub) summary.appendChild(sub);
+        summary.appendChild(hint);
+        details.appendChild(summary);
+        while (details.nextSibling) {
+            const next = details.nextSibling;
+            if (next.nodeType === 1 && (next.tagName === "H2" || next.classList.contains("cover-container") || next.querySelector?.('img[src*="backcover"]'))) {
+                break;
+            }
+            details.appendChild(next);
+        }
+        allSectionDetails.push(details);
+    });
+
+    const frontCoverImg = document.querySelector('img[src*="frontcover"], img[alt*="Front Cover"]');
+    const mainTitle = document.querySelector("h1.title, h1");
+
+    const getCleanNodeText = (el) => {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll(".sr-only, .web-audio-btn").forEach(n => n.remove());
+        return clone.textContent.replace(/\s+/g, " ").trim();
+    };
+
+    const getChunkFrontMatter = () => {
+        if (!mainTitle) return "";
+        const parts = [];
+        let node = mainTitle;
+        while (node) {
+            if (node.tagName === "H2" && /Table of Contents/i.test(node.textContent)) break;
+            const txt = getCleanNodeText(node);
+            if (txt) parts.push(txt);
+            node = node.nextElementSibling;
+        }
+        return parts.join(". ");
+    };
+
+    const getHeadingSectionText = (headingEl) => {
+        if (!headingEl) return "";
+        const parts = [getCleanNodeText(headingEl)];
+        let node = headingEl.nextElementSibling;
+        while (node && node.tagName !== "H2" && !node.classList.contains("sec-details")) {
+            const txt = getCleanNodeText(node);
+            if (txt) parts.push(txt);
+            node = node.nextElementSibling;
+        }
+        return parts.join("\n");
+    };
+
+    if (mainTitle) {
+        const frontBtnWrap = document.createElement("div");
+        frontBtnWrap.style.textAlign = "center";
+        frontBtnWrap.style.margin = "10px 0 6px 0";
+        frontBtnWrap.appendChild(createInlineReadBtn("🔊 Read Title, Copyright & Dedication", getChunkFrontMatter));
+        mainTitle.parentNode.insertBefore(frontBtnWrap, mainTitle);
+    }
+
+    let tocH2 = null, introH2 = null, howToH2 = null, authorH2 = null;
+    document.querySelectorAll("h2").forEach(h2 => {
+        const t = h2.textContent.trim();
+        if (/^Table of Contents$/i.test(t)) {
+            tocH2 = h2;
+            h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
+        } else if (/^Introduction$/i.test(t)) {
+            introH2 = h2;
+            h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
+        } else if (/^How to Use This Book$/i.test(t)) {
+            howToH2 = h2;
+            h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
+        } else if (/^About the Author$/i.test(t)) {
+            authorH2 = h2;
+            h2.appendChild(createInlineReadBtn("🔊 Read", () => getHeadingSectionText(h2)));
+        }
+    });
+
+    const backCoverText = "Volume 1 of the Melodic Sequences series features over 100 melodic sequences using the C Major scale, and is written in standard musical notation with treble and bass clefs. The sequences are grouped by the melodic intervals used in their construction, and these intervals appear before each sequence. The solfège syllable and scale degree number corresponding to each note are indicated as well. Sequences with chromatic approach notes to chord tones of diatonic chords are also presented. The book concludes with a section on chromatic enclosures. Although all melodic sequences are not covered here, the focus rests on the two, three, and four-note groupings that fit nicely with the diatonic chords in the scale. About the Author: Joseph Hardy has a bachelor's degree in philosophy. He applies philosophical and mathematical methods to music, in order to obtain practical results for musicians. He has been playing the keyboard and other instruments by ear for more than 20 years.";
+    const backCoverImg = document.querySelector('img[src*="backcover"], img[alt*="Back Cover"]');
+    if (backCoverImg) {
+        const backWrap = document.createElement("div");
+        backWrap.style.textAlign = "center";
+        backWrap.style.margin = "24px 0 10px 0";
+        backWrap.appendChild(createInlineReadBtn("🔊 Read Back Cover", () => backCoverText));
+        const backParent = backCoverImg.closest("div, p, figure") || backCoverImg;
+        backParent.insertAdjacentElement("beforebegin", backWrap);
+    }
+
+    if (allSectionDetails.length) {
+        const ctrlBar = document.createElement("div");
+        ctrlBar.className = "data-saver-bar";
+        const expandBtn = document.createElement("button");
+        expandBtn.type = "button"; expandBtn.className = "web-audio-btn";
+        expandBtn.textContent = "Expand All 20 Sections";
+        let allOpen = false;
+        expandBtn.addEventListener("click", () => {
+            allOpen = !allOpen;
+            allSectionDetails.forEach(d => { d.open = allOpen; });
+            expandBtn.textContent = allOpen ? "Collapse All 20 Sections" : "Expand All 20 Sections";
+        });
+        const dataBtn = document.createElement("button");
+        dataBtn.type = "button"; dataBtn.className = "web-audio-btn";
+        const saveDataAuto = navigator.connection && navigator.connection.saveData;
+        if (saveDataAuto) document.body.classList.add("low-data-mode");
+        const syncDataLabel = () => {
+            dataBtn.textContent = document.body.classList.contains("low-data-mode")
+                ? "Data-Saver: ON (Audio Only — Tap to Show Sheet Music)"
+                : "Data-Saver: OFF (Tap for Audio-Only Low Data)";
+        };
+        syncDataLabel();
+        dataBtn.addEventListener("click", () => {
+            document.body.classList.toggle("low-data-mode");
+            syncDataLabel();
+        });
+
+        const fullBookBtn = document.createElement("button");
+        fullBookBtn.type = "button"; fullBookBtn.className = "web-audio-btn";
+        fullBookBtn.dataset.defaultLabel = "🔊 Read Full Sample";
+        fullBookBtn.textContent = fullBookBtn.dataset.defaultLabel;
+        fullBookBtn.addEventListener("click", () => {
+            const bookParts = [
+                getChunkFrontMatter(),
+                getHeadingSectionText(tocH2),
+                getHeadingSectionText(introH2),
+                getHeadingSectionText(howToH2)
+            ];
+            allSectionDetails.filter(d => d.open).forEach(sec => {
+                bookParts.push(sec.querySelector("h2")?.textContent.replace(/🔊.*$/, "").trim() || "");
+                sec.querySelectorAll(".exercise").forEach(ex => bookParts.push(buildExerciseNarration(ex)));
+            });
+            bookParts.push(getHeadingSectionText(authorH2));
+            bookParts.push(backCoverText);
+            speakText(bookParts.filter(Boolean).join(". "), fullBookBtn);
+        });
+
+        const translateWrap = document.createElement("div");
+        translateWrap.id = "google_translate_element";
+        window.googleTranslateElementInit = function () {
+            new window.google.translate.TranslateElement({
+                pageLanguage: "en",
+                autoDisplay: false
+            }, "google_translate_element");
+        };
+        const gtScript = document.createElement("script");
+        gtScript.src = "https://translate.google" + ".com/translate_a/element.js?cb=googleTranslateElementInit";
+        gtScript.async = true;
+        document.body.appendChild(gtScript);
+
+        ctrlBar.appendChild(fullBookBtn);
+        ctrlBar.appendChild(dataBtn);
+        ctrlBar.appendChild(expandBtn);
+        ctrlBar.appendChild(translateWrap);
+
+        if (frontCoverImg) {
+            const coverWrapper = frontCoverImg.closest("div, p, figure") || frontCoverImg;
+            coverWrapper.insertAdjacentElement("afterend", ctrlBar);
+        } else if (mainTitle) {
+            mainTitle.parentNode.insertBefore(ctrlBar, mainTitle);
+        } else {
+            allSectionDetails[0].parentNode.insertBefore(ctrlBar, allSectionDetails[0]);
+        }
+    }
+    function openTargetSection() {
+        const hash = window.location.hash;
+        if (!hash) return;
+        const target = document.querySelector(hash);
+        if (!target) return;
+        const parentDetails = target.closest("details.sec-details") || target.querySelector("details.sec-details");
+        if (parentDetails) parentDetails.open = true;
+    }
+    window.addEventListener("hashchange", openTargetSection);
+    openTargetSection();
+
+    document.querySelectorAll(".exercise").forEach((exEl) => {
+        if (!exEl.querySelector(".notation-img")) return;
+        const ascMidis = JSON.parse(exEl.dataset.ascMidi || "[]"), descMidis = JSON.parse(exEl.dataset.descMidi || "[]"), exId = exEl.id;
+        let ascLi = null, descLi = null;
+        exEl.querySelectorAll("li").forEach((li) => {
+            const strong = li.querySelector("strong");
+            if (!strong) return;
+            if (strong.textContent.includes("Full Ascending Sequence (C Major Notes)")) ascLi = li;
+            if (strong.textContent.includes("Descending Mirror Sequence (C Major Notes)")) descLi = li;
+        });
+        if (!ascLi) return;
+        const ascLabel = ascLi.querySelector("strong"), ascTextNode = ascLabel.nextSibling, ascOriginal = ascTextNode ? ascTextNode.nodeValue.trim() : "";
+        const descLabel = descLi ? descLi.querySelector("strong") : null, descTextNode = descLabel ? descLabel.nextSibling : null, descOriginal = descTextNode ? descTextNode.nodeValue.trim() : "";
+        if (ascTextNode) noteTargets.push({ labelEl: ascLabel, textNode: ascTextNode, originalText: ascOriginal, descLabelEl: descLabel, descTextNode: descTextNode, descOriginalText: descOriginal });
+
+        const bar = exEl.querySelector(".web-audio-bar") || document.createElement("div");
+        bar.className = "web-audio-bar";
+        const badge = document.createElement("span"); badge.className = "web-audio-badge"; badge.textContent = "Interactive Preview";
+        const playAscBtn = document.createElement("button"); playAscBtn.type = "button"; playAscBtn.className = "web-audio-btn"; playAscBtn.dataset.defaultLabel = "▶ Play Ascending"; playAscBtn.textContent = playAscBtn.dataset.defaultLabel;
+        const playDescBtn = document.createElement("button"); playDescBtn.type = "button"; playDescBtn.className = "web-audio-btn"; playDescBtn.dataset.defaultLabel = "▶ Play Mirror"; playDescBtn.textContent = playDescBtn.dataset.defaultLabel;
+
+        const readExBtn = document.createElement("button");
+        readExBtn.type = "button";
+        readExBtn.className = "web-audio-btn";
+        readExBtn.dataset.defaultLabel = "🔊 Read Exercise";
+        readExBtn.textContent = readExBtn.dataset.defaultLabel;
+        readExBtn.addEventListener("click", () => speakText(buildExerciseNarration(exEl), readExBtn));
+
+        const keyLabel = document.createElement("label"); keyLabel.className = "web-audio-label"; keyLabel.textContent = "Key: ";
+        const keySelect = document.createElement("select"); keySelect.className = "web-audio-select";
+        KEYS.forEach((k) => { const opt = document.createElement("option"); opt.value = k.param; opt.textContent = k.label; keySelect.appendChild(opt); });
+        keySelect.value = currentKey.param; allSelects.push(keySelect); keyLabel.appendChild(keySelect);
+
+        const tempoLabel = document.createElement("label"); tempoLabel.className = "web-audio-label";
+        const tempoText = document.createElement("span"); tempoText.textContent = "Tempo: 120 BPM";
+        const tempoInput = document.createElement("input"); tempoInput.type = "range"; tempoInput.className = "web-audio-tempo"; tempoInput.min = "60"; tempoInput.max = "200"; tempoInput.value = "120";
+        tempoInput.addEventListener("input", () => { tempoText.textContent = `Tempo: ${tempoInput.value} BPM`; });
+        tempoLabel.appendChild(tempoText); tempoLabel.appendChild(tempoInput);
+
+        const anchorLink = document.createElement("a"); anchorLink.className = "web-anchor-link"; anchorLink.href = `#${exId}`; anchorLink.title = "Direct link to this exercise"; anchorLink.textContent = "Exercise " + exId.replace("ex-", "");
+        playAscBtn.addEventListener("click", () => playSequence(ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playAscBtn));
+        playDescBtn.addEventListener("click", () => playSequence(descMidis.length ? descMidis : ascMidis, currentKey.tonicMidi, Number(tempoInput.value), playDescBtn));
+        keySelect.addEventListener("change", () => { applyGlobalKey(KEYS.find(k => k.param === keySelect.value) || DEFAULT_KEY, true); });
+
+        bar.appendChild(badge); bar.appendChild(playAscBtn);
+        if (descOriginal) bar.appendChild(playDescBtn);
+        bar.appendChild(readExBtn);
+        bar.appendChild(keyLabel); bar.appendChild(tempoLabel); bar.appendChild(anchorLink);
+        if (!bar.parentNode) {
+            const descPara = exEl.querySelector(".exercise-desc");
+            if (descPara) descPara.insertAdjacentElement("afterend", bar);
+            else exEl.insertBefore(bar, exEl.firstChild);
+        }
+    });
+
+    function syncSrOnlyForLanguage() {
+        const isEn = (document.documentElement.lang || "en").toLowerCase().startsWith("en");
+        document.querySelectorAll("li").forEach(li => {
+            const vis = li.querySelector('span[aria-hidden="true"]');
+            const sr = li.querySelector(".sr-only");
+            if (!vis || !sr) return;
+            if (!sr.dataset.enText) sr.dataset.enText = sr.textContent;
+            if (isEn) {
+                sr.textContent = sr.dataset.enText;
+            } else {
+                const strong = vis.querySelector("strong");
+                const solfSpan = vis.querySelectorAll(".notranslate")[1];
+                if (strong && solfSpan) {
+                    const labelClean = strong.textContent.replace(/[()]/g, "").trim();
+                    const seqClean = solfSpan.textContent.trim().split(/\s+/).map(c => c.split("-").join(". ")).join("; ");
+                    sr.textContent = `${labelClean} ${seqClean}.`;
+                } else {
+                    sr.textContent = vis.textContent.replace(/[()]/g, "");
+                }
+            }
+        });
+    }
+    new MutationObserver(syncSrOnlyForLanguage).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+
+    if (currentKey.tonicMidi !== 60) applyGlobalKey(currentKey, false);
+})();
+</script>
+
 </body>
 </html>
